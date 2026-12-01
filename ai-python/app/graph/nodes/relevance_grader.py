@@ -26,6 +26,16 @@ async def grade_documents_node(state: GraphState) -> dict[str, Any]:
             "web_search_needed": True,
         }
 
+    # Fast-pass cho dữ liệu realtime có cấu trúc từ Elasticsearch hoặc Internal APIs
+    structured_sources = {"ELASTICSEARCH_MENU", "ELASTICSEARCH_RESTAURANT", "ORDER_SERVICE", "USER_SERVICE"}
+    if all(doc.get("source_type") in structured_sources for doc in documents) and any(
+        float(doc.get("score", 0.0)) >= 1.0 for doc in documents
+    ):
+        return {
+            "relevance_score": 0.9,
+            "web_search_needed": False,
+        }
+
     formatted_docs = "\n\n".join(
         [f"[{doc.get('source_ref', 'Doc')}]: {doc.get('content', '')}" for doc in documents]
     )

@@ -1,3 +1,4 @@
+import os
 from langgraph.graph import StateGraph, END
 from langgraph.graph.state import CompiledStateGraph
 from app.graph.state import GraphState
@@ -9,23 +10,35 @@ from app.graph.nodes.web_search import web_search_node
 from app.graph.nodes.answer_generator import generate_node
 from app.graph.nodes.hallucination_checker import check_hallucination_node
 
+MAX_REWRITE_ATTEMPTS = int(os.getenv("RAG_MAX_REWRITE_ATTEMPTS", "1"))
+
+
 def decide_after_grading(state: GraphState) -> str:
     score = state.get("relevance_score", 0.8)
     rewrite_count = state.get("rewrite_count", 0)
 
-    # Nếu tài liệu đạt chuẩn hoặc đã thử rewrite tối đa 2 lần -> sinh câu trả lời
-    if score >= 0.75 or rewrite_count >= 2:
+    # Nếu tài liệu đạt chuẩn hoặc đã thử rewrite tối đa -> sinh câu trả lời
+    if score >= 0.75 or rewrite_count >= MAX_REWRITE_ATTEMPTS:
         return "generate"
     return "rewrite_query"
+
+
+def decide_after_rewrite(state: GraphState) -> str:
+    tavily_key = os.getenv("TAVILY_API_KEY")
+    if tavily_key and tavily_key != "your_tavily_api_key_here":
+        return "web_search"
+    return "retrieve"
+
 
 def decide_after_hallucination(state: GraphState) -> str:
     hallucinated = state.get("hallucination_detected", False)
     rewrite_count = state.get("rewrite_count", 0)
 
     # Nếu phát hiện bịa đặt và chưa quá số lần rewrite -> rewrite lại
-    if hallucinated and rewrite_count < 2:
+    if hallucinated and rewrite_count < MAX_REWRITE_ATTEMPTS:
         return "rewrite_query"
     return "done"
+
 
 def build_crag_graph() -> CompiledStateGraph:
     workflow = StateGraph(GraphState)
@@ -54,7 +67,15 @@ def build_crag_graph() -> CompiledStateGraph:
         },
     )
 
-    workflow.add_edge("rewrite_query", "web_search")
+    # Nối rewrite_query quay lại retrieve (hoặc web_search nếu có Tavily key)
+    workflow.add_conditional_edges(
+        "rewrite_query",
+        decide_after_rewrite,
+        {
+            "web_search": "web_search",
+            "retrieve": "retrieve",
+        },
+    )
     workflow.add_edge("web_search", "generate")
     workflow.add_edge("generate", "check_hallucination")
 

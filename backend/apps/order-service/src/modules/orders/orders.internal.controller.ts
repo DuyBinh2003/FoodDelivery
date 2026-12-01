@@ -2,6 +2,7 @@ import { Controller, Get, Patch, Param, Body, ParseUUIDPipe, Query } from '@nest
 import { Inject } from '@nestjs/common';
 import { UpdateOrderStatusUseCase } from '@/modules/orders/usecases/update-order-status.usecase.js';
 import { GetOrderUseCase } from '@/modules/orders/usecases/get-order.usecase.js';
+import { GetOrderHistoryUseCase } from '@/modules/orders/usecases/get-order-history.usecase.js';
 import { OrderReadRepository } from '@/modules/orders/repositories/order.read.repository.js';
 import { OrderStatus } from '@/modules/orders/entities/order.entity.js';
 import { UpdateOrderStatusDto } from '@/modules/orders/dto/update-order-status.dto.js';
@@ -13,9 +14,21 @@ export class OrdersInternalController {
     private readonly updateOrderStatusUseCase: UpdateOrderStatusUseCase,
     @Inject(GetOrderUseCase)
     private readonly getOrderUseCase: GetOrderUseCase,
+    @Inject(GetOrderHistoryUseCase)
+    private readonly getOrderHistoryUseCase: GetOrderHistoryUseCase,
     @Inject(OrderReadRepository)
     private readonly orderReadRepo: OrderReadRepository,
   ) {}
+
+  @Get('orders/customer/:customerId')
+  async getCustomerOrders(
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Query('limit') limit?: string,
+  ) {
+    const parsedLimit = Math.max(1, Math.min(20, Number(limit) || 5));
+    const orders = await this.getOrderHistoryUseCase.execute({ customerId });
+    return orders.slice(0, parsedLimit);
+  }
 
   @Get('orders/metrics')
   async getMetrics() {

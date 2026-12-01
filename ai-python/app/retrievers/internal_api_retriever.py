@@ -21,8 +21,8 @@ class InternalApiRetriever:
         try:
             async with httpx.AsyncClient(timeout=3.0) as client:
                 resp = await client.get(
-                    f"{self.order_service_url}/orders",
-                    params={"userId": user_id, "limit": 3},
+                    f"{self.order_service_url}/internal/orders/customer/{user_id}",
+                    params={"limit": 5},
                 )
                 if resp.status_code == 200:
                     orders_data = resp.json()
@@ -33,8 +33,9 @@ class InternalApiRetriever:
                             formatted_orders.append(
                                 f"Mã đơn: {order.get('id', 'N/A')}\n"
                                 f"Trạng thái: {order.get('status', 'N/A')}\n"
-                                f"Tổng tiền: {order.get('totalAmount', order.get('total', 0))} VNĐ\n"
-                                f"Thời gian tạo: {order.get('createdAt', 'N/A')}"
+                                f"Tổng tiền: {order.get('total_amount', order.get('totalAmount', order.get('total', 0)))} VNĐ\n"
+                                f"Địa chỉ giao: {order.get('delivery_address', 'N/A')}\n"
+                                f"Thời gian tạo: {order.get('created_at', order.get('createdAt', 'N/A'))}"
                             )
                         results.append({
                             "source_type": "ORDER_SERVICE",
@@ -52,7 +53,7 @@ class InternalApiRetriever:
                 else:
                     logger.warn("order_service_bad_status", status=resp.status_code)
         except Exception as e:
-            logger.warn("order_service_call_failed", error=str(e), user_id=user_id)
+            logger.warn("order_service_call_failed", error=str(e) or type(e).__name__, user_id=user_id)
             results.append({
                 "source_type": "ORDER_SERVICE",
                 "source_ref": "service_down",
@@ -65,22 +66,31 @@ class InternalApiRetriever:
         results: list[dict[str, Any]] = []
         try:
             async with httpx.AsyncClient(timeout=3.0) as client:
-                resp = await client.get(f"{self.user_service_url}/users/{user_id}/loyalty")
+                resp = await client.get(f"{self.user_service_url}/internal/loyalty/wallet/{user_id}")
                 if resp.status_code == 200:
-                    loyalty = resp.json()
+                    data = resp.json()
+                    wallet = data.get("wallet", {}) if isinstance(data, dict) else {}
+                    tier_progress = data.get("tier_progress", {}) if isinstance(data, dict) else {}
+                    available_points = wallet.get("available_points", data.get("points", 0))
+                    lifetime_points = wallet.get("lifetime_points", 0)
+                    tier = wallet.get("tier", data.get("tier", "BRONZE"))
+                    next_tier = tier_progress.get("next_tier")
+                    points_needed = tier_progress.get("points_needed", 0)
+                    content_lines = [
+                        "Thông tin điểm thưởng người dùng:",
+                        f"- Điểm khả dụng: {available_points} FoodPoints (tổng tích lũy: {lifetime_points})",
+                        f"- Hạng thành viên hiện tại: {tier}",
+                    ]
+                    if next_tier:
+                        content_lines.append(f"- Cần thêm {points_needed} điểm để lên hạng {next_tier}")
                     results.append({
                         "source_type": "USER_SERVICE",
                         "source_ref": "loyalty_program",
-                        "content": (
-                            f"Thông tin điểm thưởng người dùng:\n"
-                            f"- Điểm tích lũy: {loyalty.get('points', 0)} FoodPoints\n"
-                            f"- Hạng thành viên: {loyalty.get('tier', 'Thành viên mới')}\n"
-                            f"- Mã ưu đãi khả dụng: {loyalty.get('vouchersCount', 0)}"
-                        ),
+                        "content": "\n".join(content_lines),
                         "score": 1.0,
                     })
                 else:
                     logger.warn("user_loyalty_service_bad_status", status=resp.status_code)
         except Exception as e:
-            logger.warn("user_service_call_failed", error=str(e), user_id=user_id)
+            logger.warn("user_service_call_failed", error=str(e) or type(e).__name__, user_id=user_id)
         return results

@@ -78,15 +78,26 @@ async def generate_node(state: GraphState) -> dict[str, Any]:
             # Secondary fallback: Gemini Fast model when Quality model is overloaded (503)
             try:
                 fast_model = os.getenv("GEMINI_MODEL_FAST", "gemini-3.1-flash-lite")
+                if fast_model == model_used:
+                    raise RuntimeError("Primary and fast model are identical; skipping duplicate call")
                 model_used = fast_model
                 fast_llm = LLMFactory.get_fast()
                 response = await fast_llm.ainvoke(full_prompt)
                 generation_text = LLMFactory.extract_text(response.content)
             except Exception as fast_err:
-                logger.error("gemini_fast_fallback_also_failed", error=str(fast_err))
-                generation_text = (
-                    "Xin lỗi, hiện tại dịch vụ AI đang bận. Bạn vui lòng thử lại sau ít phút nhé!"
-                )
+                logger.error("gemini_fast_fallback_also_failed", error=str(fast_err) or type(fast_err).__name__)
+                if documents:
+                    snippets = "\n\n".join(
+                        f"- {doc.get('content', '').strip()}" for doc in documents[:4] if doc.get("content")
+                    )
+                    generation_text = (
+                        "Hiện tại mô hình AI đang quá tải tạm thời, tuy nhiên hệ thống đã tra cứu trực tiếp dữ liệu liên quan cho bạn:\n\n"
+                        f"{snippets}"
+                    )
+                else:
+                    generation_text = (
+                        "Xin lỗi, hiện tại dịch vụ AI đang bận. Bạn vui lòng thử lại sau ít phút nhé!"
+                    )
 
     # Ước lượng tokens used tương đối (1 word ~ 1.3 token)
     estimated_tokens = int(len(full_prompt.split() + generation_text.split()) * 1.3)

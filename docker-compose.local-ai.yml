@@ -1,0 +1,8 @@
+# Hybrid Local Dev Override for ai-python:
+# Cho phép container fd_ai_python gọi trực tiếp tới các NestJS microservices đang chạy trên host Windows
+services:
+  ai-python:
+    environment:
+      - ORDER_SERVICE_URL=http://host.docker.internal:4004
+      - USER_SERVICE_URL=http://host.docker.internal:4001
+      - RESTAURANT_SERVICE_URL=http://host.docker.internal:4003

@@ -12,7 +12,7 @@
         // ============================================================
         {
             "label": "Dev: Start All",
-            "detail": "Bật infrastructure Docker + NGINX Gateway + Backend + Frontend cùng lúc",
+            "detail": "Bật infrastructure Docker (kèm AI Python) + NGINX Gateway + Backend + Frontend cùng lúc",
             "dependsOn": [
                 "Dev: Infra Up",
                 "Dev: Gateway Up",
@@ -39,9 +39,9 @@
         },
         {
             "label": "Dev: Infra Up",
-            "detail": "Khởi động Infrastructure (PostgreSQL, Redis, ES, LocalStack) và chờ healthy",
+            "detail": "Khởi động Infrastructure (PostgreSQL, Redis, ES, LocalStack, AI Python) và chờ healthy",
             "type": "shell",
-            "command": "docker compose -f docker-compose.yml up -d --wait db redis elasticsearch localstack",
+            "command": "docker compose -f docker-compose.yml -f docker-compose.local-ai.yml up -d --wait db redis elasticsearch localstack ai-python",
             "presentation": {
                 "reveal": "always",
                 "panel": "shared"
@@ -117,9 +117,9 @@
         },
         {
             "label": "Dev: Infra Restart",
-            "detail": "Restart toàn bộ Infrastructure containers",
+            "detail": "Restart toàn bộ Infrastructure containers (kèm AI Python)",
             "type": "shell",
-            "command": "docker compose -f docker-compose.yml restart db redis elasticsearch localstack",
+            "command": "docker compose -f docker-compose.yml -f docker-compose.local-ai.yml restart db redis elasticsearch localstack ai-python",
             "presentation": {
                 "reveal": "always",
                 "panel": "shared"

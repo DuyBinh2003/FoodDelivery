@@ -48,8 +48,23 @@ export class KnowledgeService {
     }
   }
 
-  async getChunkStats(): Promise<{ totalChunks: number }> {
-    const totalChunks = await this.chunkRepo.count();
-    return { totalChunks };
+  async getChunkStats(): Promise<{ totalChunks: number; bySourceType: Record<string, number> }> {
+    const rawRows = await this.chunkRepo
+      .createQueryBuilder('chunk')
+      .select('chunk.sourceType', 'sourceType')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('chunk.sourceType')
+      .getRawMany<{ sourceType: string; count: string }>();
+
+    const bySourceType: Record<string, number> = {};
+    let totalChunks = 0;
+
+    for (const row of rawRows) {
+      const count = Number(row.count) || 0;
+      bySourceType[row.sourceType] = count;
+      totalChunks += count;
+    }
+
+    return { totalChunks, bySourceType };
   }
 }

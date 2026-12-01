@@ -44,6 +44,7 @@ async def generate_rag_sse_stream(req: RagQueryRequest) -> AsyncGenerator[str, N
         "auth_context": req.auth_context,
         "session_history": req.session_history,
         "intent": "MENU_RECOMMENDATION",
+        "query_filters": {},
         "documents": [],
         "relevance_score": 0.0,
         "web_search_needed": False,

@@ -1,8 +1,9 @@
+import json
 import os
 import glob
 import psycopg2
 import structlog
-from app.models.llm_factory import LLMFactory
+from app.models.embedding_service import EmbeddingService
 
 logger = structlog.get_logger(__name__)
 
@@ -32,8 +33,7 @@ class KnowledgeEmbedder:
             start += chunk_size - overlap
         return chunks
 
-    def embed_and_save_all(self, base_dir: str = "knowledge-base") -> int:
-        embedder = LLMFactory.get_embeddings()
+    def embed_and_save_all(self, base_dir: str = "knowledge-base", use_local: bool = False) -> int:
         files = glob.glob(f"{base_dir}/**/*.md", recursive=True)
         total_inserted = 0
 
@@ -59,8 +59,12 @@ class KnowledgeEmbedder:
                     for chunk in chunks:
                         if not chunk.strip():
                             continue
-                        vector = embedder.embed_query(chunk)
+                        vector, model_name = EmbeddingService.embed_document(chunk, use_local=use_local)
                         vector_str = "[" + ",".join(map(str, vector)) + "]"
+                        meta_json = json.dumps(
+                            {"language": "vi", "embedding_model": model_name},
+                            ensure_ascii=False,
+                        )
 
                         insert_sql = """
                             INSERT INTO schema_ai.m_knowledge_chunks
@@ -69,7 +73,7 @@ class KnowledgeEmbedder:
                         """
                         cur.execute(
                             insert_sql,
-                            (source_type, source_ref, chunk, vector_str, '{"language": "vi"}'),
+                            (source_type, source_ref, chunk, vector_str, meta_json),
                         )
                         total_inserted += 1
 

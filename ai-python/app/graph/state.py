@@ -11,6 +11,7 @@ class GraphState(TypedDict):
 
     # Pipeline State
     intent: str
+    query_filters: dict[str, Any]
     documents: list[dict[str, Any]]
     relevance_score: float
     web_search_needed: bool
