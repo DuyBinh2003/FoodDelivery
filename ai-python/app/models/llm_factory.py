@@ -43,18 +43,22 @@ class LLMFactory:
             google_api_key=api_key,
             temperature=0,
             streaming=True,
+            request_timeout=45,
+            max_retries=1,
         )
 
     @staticmethod
     def get_quality() -> ChatGoogleGenerativeAI:
-        """gemini-3.5-flash: Answer generation (primary)."""
+        """gemini-3.8-flash: Answer generation (primary)."""
         api_key = os.getenv("GEMINI_API_KEY")
-        model = os.getenv("GEMINI_MODEL_QUALITY", "gemini-3.5-flash")
+        model = os.getenv("GEMINI_MODEL_QUALITY", "gemini-3.8-flash")
         return ChatGoogleGenerativeAI(
             model=model,
             google_api_key=api_key,
             temperature=0.3,
             streaming=True,
+            request_timeout=45,
+            max_retries=1,
         )
 
     @staticmethod
@@ -68,6 +72,8 @@ class LLMFactory:
             api_key=api_key,
             temperature=0.3,
             streaming=True,
+            timeout=45,
+            max_retries=1,
         )
 
     @staticmethod

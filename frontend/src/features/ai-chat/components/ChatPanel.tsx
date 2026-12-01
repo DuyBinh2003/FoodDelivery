@@ -83,7 +83,7 @@ export const ChatPanel: React.FC = () => {
       </div>
 
       {/* Message List Area */}
-      <div className="relative flex-1 overflow-hidden bg-background">
+      <div className="relative flex-1 min-h-0 overflow-hidden bg-background">
         <ChatMessageList
           messages={messages}
           onSelectPrompt={handleSelectPrompt}

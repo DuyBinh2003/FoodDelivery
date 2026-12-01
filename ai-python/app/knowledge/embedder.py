@@ -45,7 +45,12 @@ class KnowledgeEmbedder:
 
                 for file_path in files:
                     source_ref = os.path.basename(file_path)
-                    source_type = "POLICY" if "policies" in file_path else "FAQ"
+                    if "policies" in file_path:
+                        source_type = "POLICY"
+                    elif "system" in file_path:
+                        source_type = "SYSTEM"
+                    else:
+                        source_type = "FAQ"
 
                     with open(file_path, "r", encoding="utf-8") as f:
                         raw_content = f.read()

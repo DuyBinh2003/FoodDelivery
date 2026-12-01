@@ -7,8 +7,14 @@ logger = structlog.get_logger(__name__)
 
 class InternalApiRetriever:
     def __init__(self) -> None:
-        self.order_service_url = os.getenv("ORDER_SERVICE_URL", "http://localhost:4004")
-        self.user_service_url = os.getenv("USER_SERVICE_URL", "http://localhost:4001")
+        order_url = os.getenv("ORDER_SERVICE_URL")
+        user_url = os.getenv("USER_SERVICE_URL")
+        if not order_url or not user_url:
+            raise ValueError(
+                "CRITICAL: ORDER_SERVICE_URL and USER_SERVICE_URL environment variables are required."
+            )
+        self.order_service_url = order_url.rstrip("/")
+        self.user_service_url = user_url.rstrip("/")
 
     async def fetch_user_orders(self, user_id: str, query: str) -> list[dict[str, Any]]:
         results: list[dict[str, Any]] = []

@@ -35,7 +35,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-_cors_raw = os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:8080,http://localhost:3000,http://localhost:5001")
+_cors_raw = os.getenv("CORS_ALLOWED_ORIGINS")
+if not _cors_raw or not _cors_raw.strip():
+    raise ValueError(
+        "CRITICAL: CORS_ALLOWED_ORIGINS environment variable is missing. "
+        "AI Python service cannot configure CORS without explicit allowed origins."
+    )
 _cors_origins = [o.strip() for o in _cors_raw.split(",") if o.strip()]
 
 app.add_middleware(

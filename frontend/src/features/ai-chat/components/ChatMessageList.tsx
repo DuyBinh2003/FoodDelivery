@@ -45,7 +45,7 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
 
   if (messages.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-full px-4 py-6 text-center">
+      <div className="flex flex-col items-center justify-center h-full overflow-y-auto overscroll-contain px-4 py-6 text-center">
         {/* Bot Icon */}
         <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 p-0.5 shadow-sm mb-3 animate-fade-in">
           <div className="flex h-full w-full items-center justify-center rounded-2xl bg-card border border-primary/20">
@@ -84,7 +84,7 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
   }
 
   return (
-    <div className="flex flex-col gap-4 p-4 overflow-y-auto">
+    <div className="flex flex-col gap-4 p-4 h-full overflow-y-auto overscroll-contain">
       {messages.map((message) => (
         <ChatMessageItem key={message.id} message={message} />
       ))}

@@ -50,7 +50,7 @@ async def generate_rag_sse_stream(req: RagQueryRequest) -> AsyncGenerator[str, N
         "rewritten_question": None,
         "rewrite_count": 0,
         "generation": "",
-        "model_used": os.getenv("GEMINI_MODEL_QUALITY", "gemini-3.5-flash"),
+        "model_used": os.getenv("GEMINI_MODEL_QUALITY", "gemini-3.8-flash"),
         "tokens_used": 0,
         "sources_used": [],
         "langsmith_run_id": None,
@@ -65,33 +65,59 @@ async def generate_rag_sse_stream(req: RagQueryRequest) -> AsyncGenerator[str, N
         yield f"data: {init_payload}\n\n"
 
         final_state: dict[str, Any] = dict(initial_state)
+        event_queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
 
-        # Chạy pipeline CRAG qua StateGraph dạng stream từng node
-        async for event in graph.astream(initial_state, stream_mode="updates"):
-            for node_name, node_output in event.items():
-                if isinstance(node_output, dict):
-                    final_state.update(node_output)
+        async def _produce_graph_updates() -> None:
+            try:
+                async for event in graph.astream(initial_state, stream_mode="updates"):
+                    await event_queue.put(("update", event))
+                await event_queue.put(("done", None))
+            except Exception as err:
+                await event_queue.put(("error", err))
 
-                logger.info(
-                    "crag_node_completed",
-                    node=node_name,
-                    intent=final_state.get("intent"),
-                    docs_count=len(final_state.get("documents", [])),
-                    relevance_score=final_state.get("relevance_score"),
-                    user_id=req.user_id,
-                )
+        producer_task = asyncio.create_task(_produce_graph_updates())
+        try:
+            while True:
+                try:
+                    kind, payload_data = await asyncio.wait_for(event_queue.get(), timeout=10.0)
+                except asyncio.TimeoutError:
+                    # Giữ kết nối SSE luôn sống trong lúc chờ LLM phản hồi
+                    yield ": keep-alive\n\n"
+                    continue
 
-                status_info = NODE_STATUS_MAP.get(node_name)
-                if status_info:
-                    status_payload = json.dumps(
-                        {
-                            "type": "status",
-                            "step": status_info["step"],
-                            "message": status_info["message"],
-                        },
-                        ensure_ascii=False,
+                if kind == "done":
+                    break
+                if kind == "error":
+                    raise payload_data
+
+                event = payload_data
+                for node_name, node_output in event.items():
+                    if isinstance(node_output, dict):
+                        final_state.update(node_output)
+
+                    logger.info(
+                        "crag_node_completed",
+                        node=node_name,
+                        intent=final_state.get("intent"),
+                        docs_count=len(final_state.get("documents", [])),
+                        relevance_score=final_state.get("relevance_score"),
+                        user_id=req.user_id,
                     )
-                    yield f"data: {status_payload}\n\n"
+
+                    status_info = NODE_STATUS_MAP.get(node_name)
+                    if status_info:
+                        status_payload = json.dumps(
+                            {
+                                "type": "status",
+                                "step": status_info["step"],
+                                "message": status_info["message"],
+                            },
+                            ensure_ascii=False,
+                        )
+                        yield f"data: {status_payload}\n\n"
+        finally:
+            if not producer_task.done():
+                producer_task.cancel()
 
         generation = str(final_state.get("generation", ""))
         # Yield câu trả lời theo từng đoạn ngắn (chunk streaming giả lập mượt mà cho client)

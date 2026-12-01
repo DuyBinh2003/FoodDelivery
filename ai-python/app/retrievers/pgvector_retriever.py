@@ -15,7 +15,7 @@ class PgVectorRetriever:
                 "PgVectorRetriever cannot operate without database connection."
             )
         self.postgres_uri = postgres_uri
-        self.similarity_threshold = float(os.getenv("RAG_SIMILARITY_THRESHOLD", "0.70"))
+        self.similarity_threshold = float(os.getenv("RAG_SIMILARITY_THRESHOLD", "0.55"))
         self.top_k = int(os.getenv("RAG_TOP_K", "5"))
 
     def retrieve(self, query: str) -> list[dict[str, Any]]:

@@ -37,7 +37,7 @@ async def retrieve_node(state: GraphState) -> dict[str, Any]:
             vector_docs = pg_retriever.retrieve(question)
             documents.extend(vector_docs)
 
-        elif intent in ["REFUND_POLICY", "DELIVERY_SUPPORT", "PARTNER_SUPPORT"]:
+        elif intent in ["REFUND_POLICY", "DELIVERY_SUPPORT", "PARTNER_SUPPORT", "SYSTEM_INFO"]:
             vector_docs = pg_retriever.retrieve(question)
             documents.extend(vector_docs)
 
