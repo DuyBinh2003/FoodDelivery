@@ -335,6 +335,22 @@ export interface SeedOrderRecord {
   voucher_id: string | null;
   voucher_code: string | null;
   voucher_discount: number;
+  food_discount: number;
+  shipping_discount: number;
+  platform_voucher_discount: number;
+  merchant_voucher_discount: number;
+  partner_voucher_discount: number;
+  applied_vouchers: Array<{
+    voucher_id: string;
+    code: string;
+    name: string;
+    category: string;
+    sponsor_type: string;
+    discount_amount: number;
+    platform_funded: number;
+    merchant_funded: number;
+    partner_funded: number;
+  }>;
   status: SeedOrderStatus;
   delivery_address: string;
   delivery_lat: number;

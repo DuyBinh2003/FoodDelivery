@@ -78,3 +78,13 @@ Payment Service là dịch vụ cốt lõi quản lý dòng tiền, số dư ví
 - **Cơ chế Idempotency**:
   - Khóa `idempotency_key` dạng `{GATEWAY}_{TXN_REF}`.
   - Nếu đã xử lý thành công, trả về ngay kết quả thành công cho Gateway mà không nạp trùng tiền.
+
+### 7. Đối Soát Tài Chính Voucher Theo Nguồn Tài Trợ (`ProcessPaymentUseCase` & Webhook Lifecycle)
+- **Truy xuất Breakdown Xác Thực**: Khi xử lý thanh toán đơn hàng (`WALLET`), `ProcessPaymentUseCase` đồng bộ snapshot từ `order-service` (`GET /internal/orders/:orderId`) để lấy `platform_voucher_discount`, `merchant_voucher_discount`, `partner_voucher_discount`, và `points_discount`.
+- **Hạch toán Kế toán kép chuẩn**:
+  - **Mã Sàn / Đối tác / Loyalty (`platform_voucher_discount + partner_voucher_discount + points_discount`)**: Ghi nhận `DEBIT` vào tài khoản `SYS_EXPENSE_MARKETING_PROMOTION` (`EXPENSE`). Nhà hàng vẫn nhận đủ **80% của `subtotal` gốc**, không bị khấu trừ oan.
+  - **Mã Quán / Đồng tài trợ (`merchant_voucher_discount`)**: Khấu trừ trực tiếp vào phần chia của nhà hàng (`round(subtotal * 0.80) - merchant_voucher_discount`).
+  - **Freeship**: Tài xế luôn nhận đủ 100% phí giao hàng (trừ 10% hoa hồng cuốc xe chuẩn tại `SettleTripCommissionUseCase`).
+- **Two-Phase Commit / Release**:
+  - Thanh toán `WALLET` hoặc Gateway Webhook (`VNPay` / `MoMo`) thành công: tự động gọi `POST /vouchers/internal/commit` sang `order-service`.
+  - Gateway Webhook báo lỗi thanh toán: tự động gọi `POST /vouchers/internal/release` để hoàn lại voucher về ví khách hàng.

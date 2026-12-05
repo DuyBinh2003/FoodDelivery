@@ -21,6 +21,9 @@ export class VoucherUsage {
   @Column({ type: 'uuid' })
   customer_id: string;
 
+  @Column({ type: 'uuid', nullable: true })
+  restaurant_id?: string | null;
+
   @Column({ type: 'numeric', precision: 15, scale: 2 })
   discount_amount: number;
 

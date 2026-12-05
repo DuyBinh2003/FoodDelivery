@@ -91,6 +91,16 @@ graph TD
 - Cho phép quản trị viên chủ động chọn số lượng bản ghi hiển thị: **10**, **15**, **20**, **50**, hoặc **100** dòng / trang.
 - Tự động reset về trang 1 khi thay đổi page size, tự động tính toán lại tổng số trang (`totalPages`).
 
+### 2.7. Điều Hành Chiến Dịch & Voucher Toàn Sàn (`/admin/promotions`)
+- **Đường dẫn**: `/admin/promotions`
+- **Quản lý Chiến dịch (Campaigns)**:
+  - Khởi tạo chiến dịch theo mô hình `PLATFORM`, `CO_FUNDED` (chia sẻ tỷ lệ % Sàn/Quán/Đối tác) hoặc `PAYMENT_PARTNER` với ngân sách trần (`total_budget_amount`).
+  - Giám sát tốc độ đốt ngân sách thời gian thực (**Burn-Rate Monitor**, auto-poll 10s/lần: VND/phút, dự báo số phút còn lại).
+  - **Emergency Kill Switch**: Công tắc ngắt khẩn cấp yêu cầu xác nhận `CONFIRM_KILL`, vô hiệu hóa ngay lập tức toàn bộ voucher thuộc chiến dịch.
+- **Quản lý Voucher & Rule Builder**:
+  - Tạo/Sửa/Bật-Tắt/Xóa mềm voucher trên toàn sàn.
+  - Cấu hình trực quan các quy tắc nâng cao (`USER_SEGMENT`, `PAYMENT_METHOD`, `MENU_CATEGORY`, `MENU_ITEM`, `GEO_FENCE`).
+
 ---
 
 ## 🔒 3. Bảo Mật, Cô Lập Layout & Chặn Tuyến 2 Chiều (Bidirectional Route Guards)

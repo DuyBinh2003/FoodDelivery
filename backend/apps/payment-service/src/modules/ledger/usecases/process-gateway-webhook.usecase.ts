@@ -1,4 +1,5 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger, Optional, Inject } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PaymentGatewayService } from '@/modules/ledger/services/payment-gateway.service.js';
@@ -18,7 +19,55 @@ export class ProcessGatewayWebhookUseCase {
     private readonly walletReadRepo: WalletReadRepository,
     @InjectRepository(IdempotencyKey)
     private readonly idempotencyRepo: Repository<IdempotencyKey>,
+    @Optional() @Inject(ConfigService)
+    private readonly configService?: ConfigService,
   ) {}
+
+  private extractOrderUuid(raw?: string): string | null {
+    if (!raw) return null;
+    const match = raw.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+    return match ? match[0] : null;
+  }
+
+  private async notifyOrderVoucherLifecycle(
+    action: 'commit' | 'release',
+    orderId: string,
+  ): Promise<void> {
+    const orderUrl =
+      typeof this.configService?.get === 'function'
+        ? this.configService.get<string>('services.orderUrl') || process.env.ORDER_SERVICE_URL
+        : process.env.ORDER_SERVICE_URL;
+    if (!orderUrl) return;
+
+    try {
+      const orderRes = await fetch(`${orderUrl}/internal/orders/${orderId}`);
+      if (!orderRes.ok) return;
+      const order = (await orderRes.json()) as {
+        customer_id?: string;
+        restaurant_id?: string;
+        applied_vouchers?: Array<{ voucher_id: string }>;
+        voucher_id?: string | null;
+      };
+      if (!order.customer_id) return;
+      if (!order.applied_vouchers?.length && !order.voucher_id) return;
+
+      const endpoint = action === 'commit' ? 'commit' : 'release';
+      await fetch(`${orderUrl}/vouchers/internal/${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          order_id: orderId,
+          customer_id: order.customer_id,
+          restaurant_id: order.restaurant_id,
+        }),
+      });
+    } catch (error: unknown) {
+      this.logger.warn(
+        `[GatewayWebhook] Failed to ${action} voucher reservation for order ${orderId}`,
+        { cause: error },
+      );
+    }
+  }
 
   async handleVnPayWebhook(params: VnPayWebhookDto): Promise<{ RspCode: string; Message: string }> {
     const rawParams = params as unknown as Record<string, string>;
@@ -47,6 +96,10 @@ export class ProcessGatewayWebhookUseCase {
 
     if (!isSuccess) {
       this.logger.warn(`[VNPayWebhook] Transaction ${txnRef} failed with code ${params.vnp_ResponseCode}`);
+      const failedOrderId = this.extractOrderUuid(params.vnp_OrderInfo);
+      if (failedOrderId) {
+        await this.notifyOrderVoucherLifecycle('release', failedOrderId);
+      }
       await this.saveIdempotencyRecord(idempotencyKey, '/payment/webhooks/vnpay', 'FAILED', 200, {
         RspCode: '00',
         Message: 'Transaction failed at gateway',
@@ -70,6 +123,11 @@ export class ProcessGatewayWebhookUseCase {
         this.logger.log(
           `[VNPayWebhook] Successfully credited ${amount} VND to wallet ${targetWallet.id} for txn ${txnRef}`,
         );
+      } else {
+        const orderId = this.extractOrderUuid(params.vnp_OrderInfo);
+        if (orderId) {
+          await this.notifyOrderVoucherLifecycle('commit', orderId);
+        }
       }
 
       await this.saveIdempotencyRecord(idempotencyKey, '/payment/webhooks/vnpay', 'SUCCEEDED', 200, {
@@ -106,6 +164,10 @@ export class ProcessGatewayWebhookUseCase {
 
     if (payload.resultCode !== 0) {
       this.logger.warn(`[MoMoWebhook] Payment failed for ${orderId} with code: ${payload.resultCode}`);
+      const failedOrderId = this.extractOrderUuid(payload.orderInfo) ?? this.extractOrderUuid(orderId);
+      if (failedOrderId) {
+        await this.notifyOrderVoucherLifecycle('release', failedOrderId);
+      }
       await this.saveIdempotencyRecord(idempotencyKey, '/payment/webhooks/momo', 'FAILED', 200, {
         resultCode: 0,
         message: 'Acknowledged failure',
@@ -140,6 +202,11 @@ export class ProcessGatewayWebhookUseCase {
         this.logger.log(
           `[MoMoWebhook] Successfully credited ${payload.amount} VND to wallet ${targetWallet.id} for order ${orderId}`,
         );
+      } else {
+        const resolvedOrderId = this.extractOrderUuid(payload.orderInfo) ?? this.extractOrderUuid(orderId);
+        if (resolvedOrderId) {
+          await this.notifyOrderVoucherLifecycle('commit', resolvedOrderId);
+        }
       }
 
       await this.saveIdempotencyRecord(idempotencyKey, '/payment/webhooks/momo', 'SUCCEEDED', 200, {

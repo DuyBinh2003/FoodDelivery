@@ -19,6 +19,9 @@ export class VoucherReservation {
   @Column({ type: 'uuid' })
   user_id: string;
 
+  @Column({ type: 'uuid', nullable: true })
+  user_voucher_id: string | null;
+
   @Column({ type: 'varchar', length: 100 })
   ticket_token: string;
 

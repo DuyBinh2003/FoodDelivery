@@ -104,9 +104,21 @@ graph TD
 | `/orders/driver/reviews` | `GET` | `JwtAuthGuard` | Xem danh sách đánh giá tài xế nhận được | Không | `200`, `401` |
 | `/orders/driver/trips/:id/status` | `PATCH` | `JwtAuthGuard` | Tài xế cập nhật trạng thái cuốc (Ghi DB khi `COMPLETED`) | `{ "status": "COMPLETED" }` | `200`, `400`, `401` |
 | `/orders/:id/reviews` | `POST` | `JwtAuthGuard` | Gửi đánh giá cho đơn hàng đã hoàn tất | `CreateOrderReviewDto` | `201`, `400`, `404` |
-| `/vouchers` | `POST` | `JwtAuthGuard` | Tạo mới Voucher (Admin tạo Platform, Partner tạo Merchant) | `CreateVoucherDto` | `201`, `400`, `409` |
-| `/vouchers/validate` | `POST` | Public / User | Kiểm tra và tính toán số tiền giảm giá voucher trước khi đặt đơn | `ValidateVoucherDto` | `200`, `400`, `404` |
-| `/vouchers/available` | `GET` | Public / User | Lấy danh sách voucher hợp lệ cho giỏ hàng của quán | Query `?restaurant_id=...&subtotal=...` | `200` |
+| `/vouchers/wallet` | `GET` | `JwtAuthGuard` | Lấy ví voucher cá nhân của khách hàng (`AVAILABLE`, `RESERVED`, `USED`, `EXPIRED`) | Query `?status=...` | `200`, `401` |
+| `/vouchers/feed` | `GET` | `OptionalJwtAuthGuard` | Danh sách mã Flash Sale đang mở bán kèm trạng thái `has_claimed` | Không | `200` |
+| `/vouchers/:id/claim` | `POST` | `JwtAuthGuard` | Lưu mã vào ví qua Redis Lua atomic + Device Fingerprint check | Header `x-device-fingerprint` | `200`, `400`, `403`, `409` |
+| `/vouchers/recommend-best-combo` | `POST` | `OptionalJwtAuthGuard` | Gợi ý combo 4 tầng giảm sâu nhất (`Merchant -> Platform -> Payment -> Loyalty -> FreeShip`) | `EvaluateVouchersDto` | `200` |
+| `/vouchers/evaluate-selection` | `POST` | `OptionalJwtAuthGuard` | Đánh giá tổ hợp mã khách tự chọn / mã nhập tay kèm breakdown chính xác | `EvaluateVouchersDto` | `200` |
+| `/vouchers/manage` | `GET` | `JwtAuthGuard` + `RolesGuard` (`ADMIN`, `RESTAURANT_OWNER`) | Liệt kê voucher phục vụ quản trị (tự lọc theo quán sở hữu nếu là Partner) | Query `restaurant_id`, `sponsor_type`, `campaign_id`, `is_active`, `search` | `200`, `403` |
+| `/vouchers` | `POST` | `JwtAuthGuard` + `RolesGuard` (`ADMIN`, `RESTAURANT_OWNER`) | Tạo mới Voucher kèm danh sách `rules[]` (`m_voucher_rule`) | `CreateVoucherDto` | `201`, `400`, `403`, `409` |
+| `/vouchers/:id` | `PATCH` / `DELETE` | `JwtAuthGuard` + `RolesGuard` (`ADMIN`, `RESTAURANT_OWNER`) | Cập nhật thông tin/rules/bật-tắt hoặc xóa mềm voucher (kiểm tra quyền sở hữu quán) | `UpdateVoucherDto` | `200`, `403`, `404` |
+| `/vouchers/campaigns` | `GET` / `POST` | Public (`GET`) / `ADMIN` (`POST`) | Liệt kê hoặc khởi tạo Chiến dịch khuyến mãi (`PLATFORM`, `CO_FUNDED`, `PAYMENT_PARTNER`) | Payload Campaign | `200`, `201`, `403` |
+| `/vouchers/campaigns/available-for-partner` | `GET` | `JwtAuthGuard` + `RolesGuard` (`ADMIN`, `RESTAURANT_OWNER`) | Lấy danh sách chiến dịch Co-funded đang mở kèm trạng thái đã tham gia & `merchant_budget_cap` | Query `?restaurant_id=...` | `200`, `403` |
+| `/vouchers/campaigns/:id/burn-rate` | `GET` | `JwtAuthGuard` + `RolesGuard` (`ADMIN`) | Giám sát tốc độ đốt ngân sách chiến dịch theo thời gian thực | Param `id: UUID` | `200`, `403`, `404` |
+| `/vouchers/campaigns/:id/emergency-kill` | `POST` | `JwtAuthGuard` + `RolesGuard` (`ADMIN`) | Ngắt mạch khẩn cấp toàn bộ voucher thuộc chiến dịch | Param `id: UUID` | `200`, `403`, `404` |
+| `/vouchers/campaigns/:id/join` | `POST` | `JwtAuthGuard` + `RolesGuard` (`ADMIN`, `RESTAURANT_OWNER`) | Nhà hàng đăng ký tham gia chiến dịch Co-funded kèm trần `merchant_budget_cap` | `{ restaurant_id, merchant_budget_cap }` | `201`, `403`, `409` |
+| `/vouchers/validate` | `POST` | `OptionalJwtAuthGuard` | Kiểm tra và tính toán số tiền giảm giá voucher trước khi đặt đơn | `ValidateVoucherDto` | `200`, `400`, `404` |
+| `/vouchers/available` | `GET` | `OptionalJwtAuthGuard` | Lấy danh sách voucher hợp lệ cho giỏ hàng của quán (bao gồm `voucher_category`, `has_claimed`) | Query `?restaurant_id=...&subtotal=...&payment_method=...` | `200` |
 | `/orders/upload` | `POST` | `JwtAuthGuard` | Tải ảnh chụp món ăn đánh giá lên LocalStack S3 (Bucket: `food-delivery-assets`, Folder: `reviews/`) | Multipart File (`file`), giới hạn 5MB (JPEG, PNG, WEBP) | `201`, `400`, `401` |
 | `/orders/:id/review` | `POST` | `JwtAuthGuard` | Gửi đánh giá cho đơn hàng đã hoàn tất (Đồng bộ tức thời sang `restaurant-service` & `search-service`) | `CreateOrderReviewDto` | `201`, `400`, `404` |
 | `/orders/restaurants/:restaurantId/reviews` | `GET` | Public | Lấy danh sách đánh giá của nhà hàng kèm phân bổ số sao (1-5 sao) | Query `page`, `limit` | `200`, `400` |
@@ -217,7 +229,11 @@ erDiagram
    - `driver_id`: Nullable (được gán khi tài xế nhận cuốc hoặc hệ thống điều phối).
    - `status`: Mặc định `'PENDING'`.
    - `note`: Ghi chú thêm từ khách hàng (Nullable).
-   - `payment_method`: Phương thức thanh toán (`CASH`, `WALLET`, `VNPAY`...).
+   - `payment_method`: Phương thức thanh toán (`CASH`, `COD`, `WALLET`, `VNPAY`, `MOMO`).
+   - **Voucher & Loyalty Breakdown**:
+     - `food_discount`, `shipping_discount`, `voucher_discount`, `points_used`, `points_discount`
+     - `platform_voucher_discount`, `merchant_voucher_discount`, `partner_voucher_discount` (phân bổ nguồn tài trợ)
+     - `applied_vouchers` (`jsonb`): Snapshot chi tiết từng tầng voucher đã áp dụng (`Merchant -> Platform -> Payment -> Loyalty -> FreeShip`).
    - **Mốc thời gian theo từng Actor (Role-based Milestones)**:
      - `cooking_at`: Bếp bắt đầu chế biến món ăn.
      - `ready_at`: Bếp nấu xong, phát tín hiệu tìm tài xế.

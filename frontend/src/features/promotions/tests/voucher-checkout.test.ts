@@ -15,8 +15,10 @@ import {
   calculateVoucherDiscounts,
   validateTierMutualExclusion,
   isVoucherSubtotalEligible,
+  toggleCategoryVoucherSelection,
   type AppliedVoucher,
 } from '../utils/voucher-calculator.ts';
+import { getOrCreateDeviceFingerprint } from '../utils/device-fingerprint.ts';
 
 describe('Enterprise Voucher UI Calculator & Stacking Logic', () => {
   // ==========================================
@@ -149,6 +151,26 @@ describe('Enterprise Voucher UI Calculator & Stacking Logic', () => {
 
       assert.strictEqual(isVoucherSubtotalEligible(voucher, 199999), false);
       assert.strictEqual(isVoucherSubtotalEligible(voucher, 0), false);
+    });
+
+    it('9. Tự động thay thế mã cùng tầng khi chọn mã mới nhưng vẫn giữ mã tầng khác (Mutual Exclusion Toggle)', () => {
+      const categoryById = {
+        v_plat_1: 'PLATFORM_DISCOUNT',
+        v_plat_2: 'PLATFORM_DISCOUNT',
+        v_ship_1: 'FREE_SHIPPING',
+      };
+
+      const step1 = toggleCategoryVoucherSelection(['v_plat_1', 'v_ship_1'], 'v_plat_2', 'PLATFORM_DISCOUNT', categoryById);
+      assert.deepStrictEqual(step1, ['v_ship_1', 'v_plat_2']);
+
+      const step2 = toggleCategoryVoucherSelection(step1, 'v_ship_1', 'FREE_SHIPPING', categoryById);
+      assert.deepStrictEqual(step2, ['v_plat_2']);
+    });
+
+    it('10. Device fingerprint an toàn trong SSR/non-browser không trả về chuỗi hardcoded web_client_fp', () => {
+      const fp = getOrCreateDeviceFingerprint();
+      assert.notStrictEqual(fp, 'web_client_fp');
+      assert.ok(fp.length > 0);
     });
   });
 });

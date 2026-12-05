@@ -1,15 +1,30 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { WalletReadRepository } from '@/modules/ledger/repositories/wallet.read.repository.js';
 import { WalletWriteRepository } from '@/modules/ledger/repositories/wallet.write.repository.js';
-import { LedgerWriteRepository } from '@/modules/ledger/repositories/ledger.write.repository.js';
+import { LedgerWriteRepository, type PostLedgerEntryParam } from '@/modules/ledger/repositories/ledger.write.repository.js';
 import { PaymentIntent } from '@/modules/ledger/entities/payment-intent.entity.js';
 import { ProcessPaymentDto, PaymentMethodType } from '@/modules/ledger/dto/process-payment.dto.js';
 import { AccountCategory, EntryType, OwnerType, ReferenceType } from '@/modules/ledger/constants/ledger.enums.js';
 
+interface OrderSettlementSnapshot {
+  subtotal?: number;
+  delivery_fee?: number;
+  total_amount?: number;
+  points_discount?: number;
+  platform_voucher_discount?: number;
+  merchant_voucher_discount?: number;
+  partner_voucher_discount?: number;
+  shipping_discount?: number;
+  applied_vouchers?: Array<{ voucher_id: string }>;
+}
+
 @Injectable()
 export class ProcessPaymentUseCase {
+  private readonly logger = new Logger(ProcessPaymentUseCase.name);
+
   constructor(
     @Inject(WalletReadRepository)
     private readonly walletReadRepo: WalletReadRepository,
@@ -19,7 +34,49 @@ export class ProcessPaymentUseCase {
     private readonly ledgerWriteRepo: LedgerWriteRepository,
     @InjectRepository(PaymentIntent)
     private readonly paymentIntentRepo: Repository<PaymentIntent>,
+    @Optional() @Inject(ConfigService)
+    private readonly configService?: ConfigService,
   ) {}
+
+  private getOrderServiceUrl(): string | undefined {
+    return typeof this.configService?.get === 'function'
+      ? this.configService.get<string>('services.orderUrl') || process.env.ORDER_SERVICE_URL
+      : process.env.ORDER_SERVICE_URL;
+  }
+
+  private async fetchOrderBreakdown(orderId: string): Promise<OrderSettlementSnapshot | null> {
+    const orderUrl = this.getOrderServiceUrl();
+    if (!orderUrl) return null;
+    try {
+      const res = await fetch(`${orderUrl}/internal/orders/${orderId}`);
+      if (!res.ok) return null;
+      return (await res.json()) as OrderSettlementSnapshot;
+    } catch (error: unknown) {
+      this.logger.warn(`Failed to fetch order breakdown for ${orderId}`, { cause: error });
+      return null;
+    }
+  }
+
+  private async commitOrderVouchers(orderId: string, customerId: string, restaurantId: string): Promise<void> {
+    const orderUrl = this.getOrderServiceUrl();
+    if (!orderUrl) return;
+    try {
+      const res = await fetch(`${orderUrl}/vouchers/internal/commit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          order_id: orderId,
+          customer_id: customerId,
+          restaurant_id: restaurantId,
+        }),
+      });
+      if (!res.ok && res.status !== 404) {
+        this.logger.warn(`Commit voucher returned status ${res.status} for order ${orderId}`);
+      }
+    } catch (error: unknown) {
+      this.logger.warn(`Failed to commit voucher reservation for order ${orderId}`, { cause: error });
+    }
+  }
 
   async execute(dto: ProcessPaymentDto) {
     // Check if idempotency key or payment intent already exists
@@ -88,13 +145,76 @@ export class ProcessPaymentUseCase {
       AccountCategory.REVENUE,
     );
 
-    // 4. Calculate revenue split: 80% restaurant of subtotal, 20% platform commission
-    const totalNum = Number(dto.amount);
-    const subtotalNum = dto.subtotal ? Number(dto.subtotal) : totalNum;
-    const restaurantAmountNum = Math.min(Math.round(subtotalNum * 0.80), totalNum);
-    const platformFeeNum = totalNum - restaurantAmountNum;
+    // 4. Resolve authoritative order settlement breakdown & sponsorship split
+    const orderBreakdown = await this.fetchOrderBreakdown(dto.orderId);
+    const totalNum = orderBreakdown?.total_amount !== undefined
+      ? Number(orderBreakdown.total_amount)
+      : Number(dto.amount);
+    const subtotalNum = orderBreakdown?.subtotal !== undefined
+      ? Number(orderBreakdown.subtotal)
+      : dto.subtotal
+        ? Number(dto.subtotal)
+        : totalNum;
 
-    // 5. Post Journal Transaction (Double-Entry Invariant: DEBIT customer = CREDIT restaurant + CREDIT platform)
+    const platformVoucherDiscount = Number(
+      orderBreakdown?.platform_voucher_discount ?? dto.platformVoucherDiscount ?? 0,
+    );
+    const merchantVoucherDiscount = Number(
+      orderBreakdown?.merchant_voucher_discount ?? dto.merchantVoucherDiscount ?? 0,
+    );
+    const partnerVoucherDiscount = Number(
+      orderBreakdown?.partner_voucher_discount ?? dto.partnerVoucherDiscount ?? 0,
+    );
+    const pointsDiscount = Number(orderBreakdown?.points_discount ?? dto.pointsDiscount ?? 0);
+
+    const marketingSubsidy = Math.max(0, platformVoucherDiscount + partnerVoucherDiscount + pointsDiscount);
+    const grossRestaurantBase = Math.round(subtotalNum * 0.80);
+    const restaurantAmountNum =
+      marketingSubsidy > 0 || merchantVoucherDiscount > 0
+        ? Math.max(0, grossRestaurantBase - merchantVoucherDiscount)
+        : Math.min(grossRestaurantBase, totalNum);
+
+    const totalPool = totalNum + marketingSubsidy;
+    const platformFeeNum = Math.max(0, totalPool - restaurantAmountNum);
+
+    const entries: PostLedgerEntryParam[] = [];
+    if (totalNum > 0) {
+      entries.push({
+        walletAccountId: customerWallet.id,
+        entryType: EntryType.DEBIT,
+        amount: totalNum.toString(),
+      });
+    }
+
+    if (marketingSubsidy > 0) {
+      const marketingExpenseAccount = await this.walletWriteRepo.getOrCreateSystemAccount(
+        'SYS_EXPENSE_MARKETING_PROMOTION',
+        AccountCategory.EXPENSE,
+      );
+      entries.push({
+        walletAccountId: marketingExpenseAccount.id,
+        entryType: EntryType.DEBIT,
+        amount: marketingSubsidy.toString(),
+      });
+    }
+
+    if (restaurantAmountNum > 0) {
+      entries.push({
+        walletAccountId: restaurantWallet.id,
+        entryType: EntryType.CREDIT,
+        amount: restaurantAmountNum.toString(),
+      });
+    }
+
+    if (platformFeeNum > 0) {
+      entries.push({
+        walletAccountId: platformRevenueAccount.id,
+        entryType: EntryType.CREDIT,
+        amount: platformFeeNum.toString(),
+      });
+    }
+
+    // 5. Post Journal Transaction (Double-Entry Invariant: SUM(DEBIT) == SUM(CREDIT))
     const transactionCode = `PAY-${dto.orderId.slice(0, 8)}-${Date.now()}`;
     const ledgerResult = await this.ledgerWriteRepo.postJournalTransaction({
       transactionCode,
@@ -102,30 +222,24 @@ export class ProcessPaymentUseCase {
       referenceId: dto.orderId,
       description: `Payment for order ${dto.orderId} via FoodPay Wallet`,
       idempotencyKey: dto.idempotencyKey,
-      entries: [
-        {
-          walletAccountId: customerWallet.id,
-          entryType: EntryType.DEBIT,
-          amount: dto.amount,
-        },
-        {
-          walletAccountId: restaurantWallet.id,
-          entryType: EntryType.CREDIT,
-          amount: restaurantAmountNum.toString(),
-        },
-        {
-          walletAccountId: platformRevenueAccount.id,
-          entryType: EntryType.CREDIT,
-          amount: platformFeeNum.toString(),
-        },
-      ],
+      entries,
     });
 
-    // 6. Save PaymentIntent as SUCCEEDED
+    // 6. Commit Voucher Reservation in order-service
+    if (
+      (orderBreakdown?.applied_vouchers && orderBreakdown.applied_vouchers.length > 0) ||
+      platformVoucherDiscount > 0 ||
+      merchantVoucherDiscount > 0 ||
+      partnerVoucherDiscount > 0
+    ) {
+      await this.commitOrderVouchers(dto.orderId, dto.customerId, dto.restaurantId);
+    }
+
+    // 7. Save PaymentIntent as SUCCEEDED
     const intent = this.paymentIntentRepo.create({
       order_id: dto.orderId,
       customer_id: dto.customerId,
-      amount: dto.amount,
+      amount: totalNum.toString(),
       currency: 'VND',
       payment_method: 'WALLET',
       gateway_transaction_id: transactionCode,
@@ -138,6 +252,10 @@ export class ProcessPaymentUseCase {
         transactionCode,
         restaurantAmount: restaurantAmountNum,
         platformFee: platformFeeNum,
+        platformVoucherDiscount,
+        merchantVoucherDiscount,
+        partnerVoucherDiscount,
+        pointsDiscount,
       },
     });
     const savedIntent = await this.paymentIntentRepo.save(intent);

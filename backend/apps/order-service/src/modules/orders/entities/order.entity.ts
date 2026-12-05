@@ -13,6 +13,18 @@ export enum OrderStatus {
   CANCELLED = 'CANCELLED',
 }
 
+export interface AppliedVoucherSnapshot {
+  voucher_id: string;
+  code: string;
+  name: string;
+  category: string;
+  sponsor_type: string;
+  discount_amount: number;
+  platform_funded: number;
+  merchant_funded: number;
+  partner_funded: number;
+}
+
 @Entity('t_order', { schema: 'schema_order' })
 export class Order {
   @PrimaryGeneratedColumn('uuid')
@@ -53,6 +65,24 @@ export class Order {
 
   @Column({ type: 'numeric', precision: 15, scale: 2, default: 0 })
   voucher_discount: number;
+
+  @Column({ type: 'numeric', precision: 15, scale: 2, default: 0 })
+  food_discount: number;
+
+  @Column({ type: 'numeric', precision: 15, scale: 2, default: 0 })
+  shipping_discount: number;
+
+  @Column({ type: 'numeric', precision: 15, scale: 2, default: 0 })
+  platform_voucher_discount: number;
+
+  @Column({ type: 'numeric', precision: 15, scale: 2, default: 0 })
+  merchant_voucher_discount: number;
+
+  @Column({ type: 'numeric', precision: 15, scale: 2, default: 0 })
+  partner_voucher_discount: number;
+
+  @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
+  applied_vouchers: AppliedVoucherSnapshot[];
 
   @Column({ type: 'varchar', length: 50, default: OrderStatus.PENDING })
   status: OrderStatus;

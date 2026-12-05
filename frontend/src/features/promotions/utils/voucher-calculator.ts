@@ -3,10 +3,16 @@
  * @description Helper functions for voucher discount breakdown, 4-tier mutual exclusion, and combo calculations.
  */
 
+export type VoucherCategoryType =
+  | 'PLATFORM_DISCOUNT'
+  | 'MERCHANT_DISCOUNT'
+  | 'FREE_SHIPPING'
+  | 'PAYMENT_DISCOUNT';
+
 export interface AppliedVoucher {
   id: string;
   code: string;
-  category: 'PLATFORM_DISCOUNT' | 'MERCHANT_DISCOUNT' | 'FREE_SHIPPING' | 'PAYMENT_DISCOUNT';
+  category: VoucherCategoryType;
   discount_amount: number;
   min_order_amount?: number;
 }
@@ -78,4 +84,22 @@ export function isVoucherSubtotalEligible(voucher: AppliedVoucher, subtotal: num
     return true;
   }
   return subtotal >= voucher.min_order_amount;
+}
+
+/**
+ * Toggles a voucher ID while enforcing mutual exclusion within the same category.
+ */
+export function toggleCategoryVoucherSelection(
+  currentSelectedIds: string[],
+  targetId: string,
+  targetCategory: string,
+  categoryById: Record<string, string>,
+): string[] {
+  if (currentSelectedIds.includes(targetId)) {
+    return currentSelectedIds.filter((id) => id !== targetId);
+  }
+  const withoutSameCategory = currentSelectedIds.filter(
+    (id) => categoryById[id] !== targetCategory,
+  );
+  return [...withoutSameCategory, targetId];
 }

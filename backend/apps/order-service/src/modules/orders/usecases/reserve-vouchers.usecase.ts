@@ -1,8 +1,10 @@
-import { Injectable, BadRequestException, ConflictException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, Logger, Optional } from '@nestjs/common';
 import { VoucherRepository } from '@/modules/orders/repositories/voucher.repository.js';
 import { PromotionRedisRepository } from '@/modules/orders/repositories/promotion.redis.repository.js';
 import { UserVoucherStatus } from '@/modules/orders/enums/user-voucher-status.enum.js';
 import { VoucherCategory } from '@/modules/orders/enums/voucher-category.enum.js';
+import { Voucher } from '@/modules/orders/entities/voucher.entity.js';
+import { VoucherCalculatorService } from '@/modules/orders/services/voucher-calculator.service.js';
 
 export interface ReserveVouchersInput {
   orderId: string;
@@ -10,6 +12,7 @@ export interface ReserveVouchersInput {
   voucherIds: string[];
   subtotal: number;
   deliveryFee: number;
+  preCalculatedDiscounts?: Record<string, number>;
 }
 
 export interface ReserveVouchersOutput {
@@ -29,11 +32,15 @@ export interface ReserveVouchersOutput {
 @Injectable()
 export class ReserveVouchersUseCase {
   private readonly logger = new Logger(ReserveVouchersUseCase.name);
+  private readonly calculator: VoucherCalculatorService;
 
   constructor(
     private readonly voucherRepo: VoucherRepository,
     private readonly promoRedisRepo: PromotionRedisRepository,
-  ) {}
+    @Optional() calculator?: VoucherCalculatorService,
+  ) {
+    this.calculator = calculator ?? new VoucherCalculatorService();
+  }
 
   async execute(input: ReserveVouchersInput): Promise<ReserveVouchersOutput> {
     const { orderId, userId, voucherIds } = input;
@@ -44,12 +51,16 @@ export class ReserveVouchersUseCase {
 
     // 1. Kiểm tra Mutual Exclusion: Không được có 2 voucher cùng nhóm (category)
     const categorySet = new Set<string>();
-    const vouchersToLock = [];
+    const vouchersToLock: Voucher[] = [];
+    const vouchersByCategory: Partial<Record<VoucherCategory, { voucher: Voucher }>> = {};
 
     for (const vId of voucherIds) {
       const v = await this.voucherRepo.findById(vId);
       if (!v || !v.is_active || v.is_deleted) {
         throw new BadRequestException(`Voucher ${vId} không tồn tại hoặc đã ngừng áp dụng`);
+      }
+      if (v.campaign && v.campaign.emergency_killed) {
+        throw new BadRequestException(`Chiến dịch của voucher ${v.code} đã bị tạm ngưng`);
       }
       if (categorySet.has(v.voucher_category)) {
         throw new ConflictException(
@@ -58,6 +69,7 @@ export class ReserveVouchersUseCase {
       }
       categorySet.add(v.voucher_category);
       vouchersToLock.push(v);
+      vouchersByCategory[v.voucher_category] = { voucher: v };
     }
 
     // 2. Khóa giữ chỗ trên Redis với TTL 15 phút (900 giây)
@@ -69,30 +81,51 @@ export class ReserveVouchersUseCase {
     const ticketToken = redisResult.ticketToken || `tkt_${orderId}_${Date.now()}`;
     const reservedUntil = new Date(Date.now() + 15 * 60 * 1000);
 
-    // 3. Ghi nhận bản ghi t_voucher_reservation và cập nhật t_user_voucher sang RESERVED
+    // 3. Tính chính xác số tiền giảm theo tầng nếu chưa truyền sẵn
+    const stacked = this.calculator.calculateStackedDiscounts({
+      vouchersByCategory,
+      subtotal: Number(input.subtotal || 0),
+      deliveryFee: Number(input.deliveryFee || 0),
+    });
+    const stackedMap = new Map(stacked.selected_vouchers.map((sv) => [sv.voucher_id, sv.discount_amount]));
+
+    // 4. Ghi nhận bản ghi t_voucher_reservation và cập nhật t_user_voucher sang RESERVED
     const reservedDetails = [];
     let totalDiscount = 0;
 
     for (const v of vouchersToLock) {
-      // Tính discount cơ bản để ghi nhận reservation
-      let discount = 0;
-      if (v.voucher_category === VoucherCategory.FREE_SHIPPING) {
-        discount = Math.min(input.deliveryFee, Number(v.discount_value));
-      } else {
-        discount = Math.min(input.subtotal, Number(v.discount_value));
-      }
+      const discount =
+        input.preCalculatedDiscounts?.[v.id] ??
+        stackedMap.get(v.id) ??
+        this.calculator.calculateSingleVoucherDiscount(v, Number(input.subtotal || 0), Number(input.deliveryFee || 0));
+
       totalDiscount += discount;
+
+      const ownedUserVoucher =
+        typeof this.voucherRepo.findClaimableUserVoucher === 'function'
+          ? await this.voucherRepo.findClaimableUserVoucher(userId, v.id)
+          : null;
 
       await this.voucherRepo.createReservation({
         orderId,
         voucherId: v.id,
         userId,
+        userVoucherId: ownedUserVoucher?.id ?? null,
         ticketToken,
         discountAmount: discount,
         reservedUntil,
       });
 
-      await this.voucherRepo.updateUserVoucherStatus(userId, v.id, UserVoucherStatus.RESERVED);
+      if (ownedUserVoucher?.id) {
+        await this.voucherRepo.updateUserVoucherStatus(
+          userId,
+          v.id,
+          UserVoucherStatus.RESERVED,
+          ownedUserVoucher.id,
+        );
+      } else {
+        await this.voucherRepo.updateUserVoucherStatus(userId, v.id, UserVoucherStatus.RESERVED);
+      }
 
       reservedDetails.push({
         id: v.id,
@@ -102,7 +135,9 @@ export class ReserveVouchersUseCase {
       });
     }
 
-    this.logger.log(`Two-Phase Reservation locked for order ${orderId} (${vouchersToLock.length} vouchers, ticket: ${ticketToken})`);
+    this.logger.log(
+      `Two-Phase Reservation locked for order ${orderId} (${vouchersToLock.length} vouchers, ticket: ${ticketToken})`,
+    );
 
     return {
       success: true,

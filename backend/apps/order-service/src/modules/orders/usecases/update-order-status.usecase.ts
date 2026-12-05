@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Inject, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Inject, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { OrderReadRepository } from '@/modules/orders/repositories/order.read.repository.js';
 import { OrderWriteRepository } from '@/modules/orders/repositories/order.write.repository.js';
@@ -9,6 +9,9 @@ import { SqsService } from '@/common/messaging/sqs.service.js';
 import { SnsService } from '@/common/messaging/sns.service.js';
 import { OrderEventTypes } from '@/events/index.js';
 import type { JwtPayload } from '@/common/guards/jwt.strategy.js';
+import { CommitVoucherReservationUseCase } from '@/modules/orders/usecases/commit-voucher-reservation.usecase.js';
+import { ReleaseVoucherReservationUseCase } from '@/modules/orders/usecases/release-voucher-reservation.usecase.js';
+import { RevertVoucherUseCase } from '@/modules/orders/usecases/revert-voucher.usecase.js';
 
 export interface UpdateOrderStatusCommand {
   orderId: string;
@@ -28,6 +31,12 @@ export class UpdateOrderStatusUseCase {
     @Inject(SqsService) private readonly sqsService: SqsService,
     @Inject(SnsService) private readonly snsService: SnsService,
     @Inject(ConfigService) private readonly configService: ConfigService,
+    @Optional() @Inject(CommitVoucherReservationUseCase)
+    private readonly commitVoucherReservationUseCase?: CommitVoucherReservationUseCase,
+    @Optional() @Inject(ReleaseVoucherReservationUseCase)
+    private readonly releaseVoucherReservationUseCase?: ReleaseVoucherReservationUseCase,
+    @Optional() @Inject(RevertVoucherUseCase)
+    private readonly revertVoucherUseCase?: RevertVoucherUseCase,
   ) {}
 
   private async awardLoyaltyPoints(userId: string, orderId: string, subtotal: number | string) {
@@ -108,12 +117,52 @@ export class UpdateOrderStatusUseCase {
         // Giữ TTL 30 phút trong Redis để tra cứu nhanh rồi tự hủy
         await this.orderRedisRepo.setTtl(command.orderId, 1800);
         this.awardLoyaltyPoints(inflight.customer_id, command.orderId, inflight.subtotal);
+      } else if (newStatus === OrderStatus.ACCEPTED) {
+        const hasVouchers = Boolean(inflight.applied_vouchers?.length || inflight.voucher_id);
+        const isCod = inflight.payment_method === 'COD' || inflight.payment_method === 'CASH';
+        if (hasVouchers && isCod && this.commitVoucherReservationUseCase) {
+          try {
+            await this.commitVoucherReservationUseCase.execute({
+              orderId: inflight.id,
+              customerId: inflight.customer_id,
+              restaurantId: inflight.restaurant_id,
+            });
+          } catch (error: unknown) {
+            this.logger.warn(`Could not commit COD voucher reservation for order ${inflight.id}`, { cause: error });
+          }
+        }
       } else if (newStatus === OrderStatus.CANCELLED) {
         if (inflight.points_used && inflight.points_used > 0) {
           this.refundLoyaltyPoints(inflight.customer_id, command.orderId);
         }
+
+        const hasVouchers = Boolean(inflight.applied_vouchers?.length || inflight.voucher_id);
+        if (hasVouchers) {
+          // Chỉ hoàn voucher khi đơn hủy ở PENDING hoặc lỗi phía quán/tài xế (Admin CS intervention)
+          const isFaultRefund = command.changedBy === 'CS_ADMIN_INTERVENTION';
+          if (previousStatus === OrderStatus.PENDING || isFaultRefund) {
+            if (this.releaseVoucherReservationUseCase) {
+              try {
+                await this.releaseVoucherReservationUseCase.execute({
+                  orderId: inflight.id,
+                  customerId: inflight.customer_id,
+                });
+              } catch (error: unknown) {
+                this.logger.warn(`Failed to release voucher reservation for cancelled order ${inflight.id}`, { cause: error });
+              }
+            }
+            if (isFaultRefund && this.revertVoucherUseCase) {
+              try {
+                await this.revertVoucherUseCase.execute(inflight.id);
+              } catch (error: unknown) {
+                this.logger.warn(`Failed to revert committed voucher for fault-cancelled order ${inflight.id}`, { cause: error });
+              }
+            }
+          }
+        }
+
         // ĐƠN BỊ HỦY: Nếu đã thanh toán qua ví/thẻ thì lưu DB để đối soát hoàn tiền
-        if (inflight.payment_method !== 'COD') {
+        if (inflight.payment_method !== 'COD' && inflight.payment_method !== 'CASH') {
           resultOrder = await this.orderWriteRepo.persistCompletedOrder({
             ...inflight,
             status: OrderStatus.CANCELLED,

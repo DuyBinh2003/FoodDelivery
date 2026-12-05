@@ -15,6 +15,8 @@ import { Type } from 'class-transformer';
 
 export enum PaymentMethod {
   CASH = 'CASH',
+  COD = 'COD',
+  WALLET = 'WALLET',
   MOMO = 'MOMO',
   VNPAY = 'VNPAY',
 }
@@ -26,6 +28,10 @@ export class CreateOrderItemDto {
   @IsOptional()
   @IsString()
   name?: string;
+
+  @IsOptional()
+  @IsString()
+  category?: string;
 
   @Type(() => Number)
   @IsInt()
@@ -93,6 +99,16 @@ export class CreateOrderDto {
   @IsOptional()
   @IsString()
   voucher_code?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsUUID(undefined, { each: true })
+  voucher_ids?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  voucher_codes?: string[];
 
   @IsArray()
   @ValidateNested({ each: true })

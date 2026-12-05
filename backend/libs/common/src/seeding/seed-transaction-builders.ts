@@ -422,6 +422,27 @@ export function buildTransactionAndLedgerData(params: {
     const cancelledAt = status === 'CANCELLED' ? addMinutes(createdAt, 6) : null;
     const updatedAt = completedAt ?? cancelledAt ?? driverClaimedAt ?? readyAt ?? cookingAt ?? createdAt;
 
+    const appliedVoucherObj = voucherId ? master.vouchers.find((v) => v.id === voucherId) : undefined;
+    const appliedCampaignObj = appliedVoucherObj?.campaign_id
+      ? master.campaigns.find((c) => c.id === appliedVoucherObj.campaign_id)
+      : undefined;
+    const voucherPlatformFunded = appliedVoucherObj
+      ? appliedCampaignObj
+        ? Math.round((voucherDiscount * appliedCampaignObj.platform_share_ratio) / 100)
+        : appliedVoucherObj.sponsor_type === 'PLATFORM'
+          ? voucherDiscount
+          : 0
+      : 0;
+    const voucherMerchantFunded = appliedVoucherObj
+      ? appliedCampaignObj
+        ? Math.round((voucherDiscount * appliedCampaignObj.merchant_share_ratio) / 100)
+        : appliedVoucherObj.sponsor_type === 'MERCHANT'
+          ? voucherDiscount
+          : 0
+      : 0;
+    const voucherPartnerFunded = Math.max(0, voucherDiscount - voucherPlatformFunded - voucherMerchantFunded);
+    const isFreeShipVoucher = appliedVoucherObj?.voucher_category === 'FREE_SHIPPING';
+
     const orderRecord: SeedOrderRecord = {
       id: orderId,
       customer_id: customerId,
@@ -436,6 +457,26 @@ export function buildTransactionAndLedgerData(params: {
       voucher_id: voucherId,
       voucher_code: voucherCode,
       voucher_discount: voucherDiscount,
+      food_discount: isFreeShipVoucher ? 0 : voucherDiscount,
+      shipping_discount: isFreeShipVoucher ? voucherDiscount : 0,
+      platform_voucher_discount: voucherPlatformFunded,
+      merchant_voucher_discount: voucherMerchantFunded,
+      partner_voucher_discount: voucherPartnerFunded,
+      applied_vouchers: appliedVoucherObj
+        ? [
+            {
+              voucher_id: appliedVoucherObj.id,
+              code: appliedVoucherObj.code,
+              name: appliedVoucherObj.name,
+              category: appliedVoucherObj.voucher_category,
+              sponsor_type: appliedVoucherObj.sponsor_type,
+              discount_amount: voucherDiscount,
+              platform_funded: voucherPlatformFunded,
+              merchant_funded: voucherMerchantFunded,
+              partner_funded: voucherPartnerFunded,
+            },
+          ]
+        : [],
       status,
       delivery_address: deliveryAddress,
       delivery_lat: deliveryLat,

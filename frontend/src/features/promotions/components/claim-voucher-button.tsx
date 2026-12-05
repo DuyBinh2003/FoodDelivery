@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { Check, Sparkles, Loader2 } from 'lucide-react';
 import { promotionApiClient } from '@/features/promotions/services/promotion-api.client';
+import { getOrCreateDeviceFingerprint } from '@/features/promotions/utils/device-fingerprint';
+import { getErrorMessage } from '@/lib/error-handler';
 
 export interface ClaimVoucherButtonProps {
   voucherId: string;
@@ -17,8 +19,9 @@ export const ClaimVoucherButton: React.FC<ClaimVoucherButtonProps> = ({
   onSuccess,
   onError,
 }) => {
-  const [claimed, setClaimed] = useState(hasClaimed);
+  const [claimedLocally, setClaimedLocally] = useState(false);
   const [loading, setLoading] = useState(false);
+  const claimed = claimedLocally || hasClaimed;
 
   const handleClaim = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -26,16 +29,13 @@ export const ClaimVoucherButton: React.FC<ClaimVoucherButtonProps> = ({
 
     setLoading(true);
     try {
-      // Get or create lightweight device fingerprint from browser
-      const fp = typeof window !== 'undefined'
-        ? `fp_${navigator.userAgent.slice(0, 30).replace(/[^a-zA-Z0-9]/g, '_')}`
-        : 'unknown_fp';
-
+      const fp = getOrCreateDeviceFingerprint();
       await promotionApiClient.claimVoucher(voucherId, fp);
-      setClaimed(true);
+      setClaimedLocally(true);
       onSuccess?.();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Không thể lưu mã vào ví';
+      const msg = getErrorMessage(err, 'Không thể lưu mã vào ví lúc này');
+      console.warn('[ClaimVoucherButton] Claim failed:', err);
       onError?.(msg);
     } finally {
       setLoading(false);
@@ -45,8 +45,9 @@ export const ClaimVoucherButton: React.FC<ClaimVoucherButtonProps> = ({
   if (claimed) {
     return (
       <button
+        type="button"
         disabled
-        className="w-full py-2 px-3 rounded-lg bg-neutral-800/80 border border-neutral-700/60 text-emerald-400 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-default transition-all"
+        className="w-full py-2 px-3 rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-default transition-all"
       >
         <Check className="w-3.5 h-3.5" />
         Đã lưu vào Ví
@@ -56,9 +57,10 @@ export const ClaimVoucherButton: React.FC<ClaimVoucherButtonProps> = ({
 
   return (
     <button
+      type="button"
       onClick={handleClaim}
       disabled={loading}
-      className="w-full py-2 px-3 rounded-lg bg-primary hover:bg-primary-hover active:scale-95 text-primary-foreground font-semibold text-xs flex items-center justify-center gap-1.5 transition-all shadow-md shadow-primary/20"
+      className="w-full py-2 px-3 rounded-lg bg-primary hover:bg-primary/90 active:scale-95 text-primary-foreground font-semibold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm cursor-pointer disabled:opacity-60"
     >
       {loading ? (
         <>

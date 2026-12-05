@@ -2,12 +2,13 @@ import { Inject, Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nest
 import { ConfigService } from '@nestjs/config';
 import { createClient, RedisClientType } from 'redis';
 import { Observable } from 'rxjs';
-import { OrderStatus } from '@/modules/orders/entities/order.entity.js';
+import { OrderStatus, AppliedVoucherSnapshot } from '@/modules/orders/entities/order.entity.js';
 
 export interface InflightOrderItem {
   id?: string;
   menu_item_id: string;
   name?: string;
+  category?: string;
   quantity: number;
   unit_price: number;
   options?: string[];
@@ -33,6 +34,15 @@ export interface InflightOrderData {
   points_used?: number;
   points_discount?: number;
   points_earned?: number;
+  voucher_id?: string | null;
+  voucher_code?: string | null;
+  voucher_discount?: number;
+  food_discount?: number;
+  shipping_discount?: number;
+  platform_voucher_discount?: number;
+  merchant_voucher_discount?: number;
+  partner_voucher_discount?: number;
+  applied_vouchers?: AppliedVoucherSnapshot[];
   total_amount: number;
   items: InflightOrderItem[];
   cooking_at?: string | null;

@@ -41,7 +41,7 @@ import {
 } from '@/features/address';
 import { LoyaltyCheckoutSection } from '@/features/loyalty';
 import { VoucherSelectionDrawer } from '@/features/promotions/components/voucher-selection-drawer';
-import type { BestComboResult } from '@/features/promotions/services/promotion-api.client';
+import { promotionApiClient, type BestComboResult } from '@/features/promotions/services/promotion-api.client';
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -162,6 +162,34 @@ export default function CheckoutPage() {
     };
   }, [customerId]);
 
+  // Re-evaluate currently selected vouchers when payment method or subtotal changes
+  useEffect(() => {
+    if (!restaurantId || selectedVouchers.length === 0) return;
+    let active = true;
+
+    promotionApiClient
+      .evaluateSelection({
+        restaurant_id: restaurantId,
+        subtotal,
+        delivery_fee: shippingFee,
+        payment_method: paymentMethod,
+        points_to_use: pointsToUse,
+        selected_voucher_ids: selectedVouchers.map((v) => v.id),
+      })
+      .then((res) => {
+        if (!active) return;
+        setSelectedVouchers(res.selected_vouchers);
+      })
+      .catch((err: unknown) => {
+        console.warn('[CheckoutPage] Failed to re-evaluate selected vouchers:', err);
+      });
+
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paymentMethod, subtotal, restaurantId]);
+
   // Refresh saved addresses callback for modal updates
   const fetchAddresses = useCallback(async () => {
     try {
@@ -200,7 +228,7 @@ export default function CheckoutPage() {
         return;
       }
 
-      // 1. Create order in order-service with address snapshot
+      // 1. Create order in order-service with address snapshot & server-authoritative voucher calculation
       const orderPayload = {
         restaurant_id: restaurantId,
         delivery_address: finalDeliveryAddress,
@@ -209,9 +237,12 @@ export default function CheckoutPage() {
         recipient_name: finalRecipientName,
         recipient_phone: finalRecipientPhone,
         note: orderNote.trim() || undefined,
+        payment_method: paymentMethod,
         points_to_use: pointsToUse > 0 ? pointsToUse : undefined,
         voucher_id: selectedVouchers[0]?.id,
         voucher_code: selectedVouchers.length > 0 ? selectedVouchers.map((v) => v.code).join('+') : undefined,
+        voucher_ids: selectedVouchers.length > 0 ? selectedVouchers.map((v) => v.id) : undefined,
+        voucher_codes: selectedVouchers.length > 0 ? selectedVouchers.map((v) => v.code) : undefined,
         items: items.map((item) => ({
           menu_item_id: item.item_id,
           name: item.name,
@@ -223,6 +254,7 @@ export default function CheckoutPage() {
       };
 
       const createdOrder = await createOrder(orderPayload);
+      const authoritativeAmount = Number(createdOrder.total_amount ?? total);
 
       // 2. Gateway Online Payment (VNPAY / MOMO)
       if (paymentMethod === 'VNPAY' || paymentMethod === 'MOMO') {
@@ -231,7 +263,7 @@ export default function CheckoutPage() {
           : undefined;
 
         const gatewayRes = await createGatewayPaymentUrl({
-          amount: total,
+          amount: authoritativeAmount,
           paymentMethod,
           orderId: createdOrder.id,
           returnUrl,
@@ -250,7 +282,7 @@ export default function CheckoutPage() {
         orderId: createdOrder.id,
         customerId,
         restaurantId,
-        amount: total.toString(),
+        amount: authoritativeAmount.toString(),
         subtotal: subtotal.toString(),
         deliveryFee: shippingFee.toString(),
         paymentMethod,
@@ -786,6 +818,7 @@ export default function CheckoutPage() {
         subtotal={subtotal}
         deliveryFee={shippingFee}
         paymentMethod={paymentMethod}
+        pointsToUse={pointsToUse}
         selectedVoucherIds={selectedVouchers.map((v) => v.id)}
         onApplyVouchers={(vouchers) => setSelectedVouchers(vouchers)}
       />

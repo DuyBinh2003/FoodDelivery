@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Voucher } from '@/modules/orders/entities/voucher.entity.js';
 import { VoucherUsage } from '@/modules/orders/entities/voucher-usage.entity.js';
 import { Campaign } from '@/modules/orders/entities/campaign.entity.js';
@@ -12,6 +12,8 @@ import { VoucherUsageStatus } from '@/modules/orders/enums/voucher-usage-status.
 import { VoucherSponsor } from '@/modules/orders/enums/voucher-sponsor.enum.js';
 import { UserVoucherStatus } from '@/modules/orders/enums/user-voucher-status.enum.js';
 import { ReservationStatus } from '@/modules/orders/enums/reservation-status.enum.js';
+import { CampaignSponsor } from '@/modules/orders/enums/campaign-sponsor.enum.js';
+import { RuleType } from '@/modules/orders/enums/rule-type.enum.js';
 
 @Injectable()
 export class VoucherRepository {
@@ -54,12 +56,138 @@ export class VoucherRepository {
     });
   }
 
-  async createVoucher(data: Partial<Voucher>): Promise<Voucher> {
+  async findByIds(ids: string[]): Promise<Voucher[]> {
+    if (!ids || ids.length === 0) return [];
+    return this.voucherRepo.find({
+      where: {
+        id: In(ids),
+        is_deleted: false,
+      },
+      relations: { rules: true, campaign: true },
+    });
+  }
+
+  async findByCodes(codes: string[]): Promise<Voucher[]> {
+    const normalized = codes.map((c) => c.trim().toUpperCase()).filter(Boolean);
+    if (normalized.length === 0) return [];
+    return this.voucherRepo.find({
+      where: {
+        code: In(normalized),
+        is_deleted: false,
+      },
+      relations: { rules: true, campaign: true },
+    });
+  }
+
+  async createVoucher(
+    data: Partial<Voucher>,
+    rules?: Array<{
+      rule_type: RuleType;
+      operator?: string;
+      rule_payload: Record<string, unknown>;
+      error_message: string;
+    }>,
+  ): Promise<Voucher> {
     const voucher = this.voucherRepo.create({
       ...data,
       code: data.code?.trim().toUpperCase(),
     });
-    return this.voucherRepo.save(voucher);
+    const saved = await this.voucherRepo.save(voucher);
+    if (rules && rules.length > 0) {
+      const ruleEntities = rules.map((r) =>
+        this.ruleRepo.create({
+          voucher_id: saved.id,
+          rule_type: r.rule_type,
+          operator: r.operator || 'IN',
+          rule_payload: r.rule_payload,
+          error_message: r.error_message,
+        }),
+      );
+      await this.ruleRepo.save(ruleEntities);
+    }
+    return (await this.findById(saved.id)) ?? saved;
+  }
+
+  async updateVoucher(
+    id: string,
+    data: Partial<Voucher>,
+    rules?: Array<{
+      rule_type: RuleType;
+      operator?: string;
+      rule_payload: Record<string, unknown>;
+      error_message: string;
+    }>,
+  ): Promise<Voucher | null> {
+    const { campaign: _campaign, usages: _usages, rules: _rules, ...scalarFields } = data;
+    void _campaign;
+    void _usages;
+    void _rules;
+    const cleanPayload: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(scalarFields)) {
+      if (v !== undefined) {
+        cleanPayload[k] = k === 'code' && typeof v === 'string' ? v.trim().toUpperCase() : v;
+      }
+    }
+    if (Object.keys(cleanPayload).length > 0) {
+      await this.voucherRepo.update(id, cleanPayload);
+    }
+    if (rules !== undefined) {
+      await this.ruleRepo.delete({ voucher_id: id });
+      if (rules.length > 0) {
+        const ruleEntities = rules.map((r) =>
+          this.ruleRepo.create({
+            voucher_id: id,
+            rule_type: r.rule_type,
+            operator: r.operator || 'IN',
+            rule_payload: r.rule_payload,
+            error_message: r.error_message,
+          }),
+        );
+        await this.ruleRepo.save(ruleEntities);
+      }
+    }
+    return this.findById(id);
+  }
+
+  async softDeleteVoucher(id: string): Promise<boolean> {
+    const result = await this.voucherRepo.update(id, { is_deleted: true, is_active: false });
+    return (result.affected ?? 0) > 0;
+  }
+
+  async findManageVouchers(filters: {
+    restaurantId?: string;
+    sponsorType?: VoucherSponsor;
+    campaignId?: string;
+    isActive?: boolean;
+    search?: string;
+  }): Promise<Voucher[]> {
+    const qb = this.voucherRepo
+      .createQueryBuilder('v')
+      .leftJoinAndSelect('v.campaign', 'campaign')
+      .leftJoinAndSelect('v.rules', 'rules')
+      .where('v.is_deleted = false');
+
+    if (filters.restaurantId) {
+      qb.andWhere('(v.restaurant_id = :restaurantId OR v.target_restaurant_id = :restaurantId)', {
+        restaurantId: filters.restaurantId,
+      });
+    }
+    if (filters.sponsorType) {
+      qb.andWhere('v.sponsor_type = :sponsorType', { sponsorType: filters.sponsorType });
+    }
+    if (filters.campaignId) {
+      qb.andWhere('v.campaign_id = :campaignId', { campaignId: filters.campaignId });
+    }
+    if (filters.isActive !== undefined) {
+      qb.andWhere('v.is_active = :isActive', { isActive: filters.isActive });
+    }
+    if (filters.search) {
+      qb.andWhere('(v.code ILIKE :search OR v.name ILIKE :search)', {
+        search: `%${filters.search.trim()}%`,
+      });
+    }
+
+    return qb.orderBy('v.created_at', 'DESC').getMany();
   }
 
   async findActiveVouchers(restaurantId?: string): Promise<Voucher[]> {
@@ -154,6 +282,13 @@ export class VoucherRepository {
     });
   }
 
+  async findUsagesByOrder(orderId: string): Promise<VoucherUsage[]> {
+    return this.usageRepo.find({
+      where: { order_id: orderId },
+      relations: { voucher: true, campaign: true },
+    });
+  }
+
   async revertUsage(usageId: string): Promise<void> {
     await this.usageRepo.update(usageId, {
       status: VoucherUsageStatus.REVERTED,
@@ -211,16 +346,61 @@ export class VoucherRepository {
       .getCount();
   }
 
-  async updateUserVoucherStatus(userId: string, voucherId: string, status: UserVoucherStatus): Promise<void> {
-    await this.userVoucherRepo
-      .createQueryBuilder()
-      .update(UserVoucher)
-      .set({
+  async updateUserVoucherStatus(
+    userId: string,
+    voucherId: string,
+    status: UserVoucherStatus,
+    userVoucherId?: string,
+  ): Promise<void> {
+    if (userVoucherId) {
+      await this.userVoucherRepo.update(userVoucherId, {
         status,
         used_at: status === UserVoucherStatus.USED ? new Date() : null,
-      })
-      .where('user_id = :userId AND voucher_id = :voucherId', { userId, voucherId })
-      .execute();
+      });
+      return;
+    }
+
+    const targetStatus =
+      status === UserVoucherStatus.RESERVED
+        ? UserVoucherStatus.AVAILABLE
+        : status === UserVoucherStatus.USED || status === UserVoucherStatus.AVAILABLE
+          ? UserVoucherStatus.RESERVED
+          : undefined;
+
+    const qb = this.userVoucherRepo
+      .createQueryBuilder('uv')
+      .where('uv.user_id = :userId AND uv.voucher_id = :voucherId', { userId, voucherId });
+    if (targetStatus) {
+      qb.andWhere('uv.status = :targetStatus', { targetStatus });
+    }
+    const candidate = await qb.orderBy('uv.claimed_at', 'ASC').getOne();
+    if (candidate) {
+      await this.userVoucherRepo.update(candidate.id, {
+        status,
+        used_at: status === UserVoucherStatus.USED ? new Date() : null,
+      });
+    }
+  }
+
+  async findClaimableUserVoucher(userId: string, voucherId: string): Promise<UserVoucher | null> {
+    return this.userVoucherRepo.findOne({
+      where: {
+        user_id: userId,
+        voucher_id: voucherId,
+        status: UserVoucherStatus.AVAILABLE,
+      },
+      order: { claimed_at: 'ASC' },
+    });
+  }
+
+  async countUserActiveReservations(voucherId: string, userId: string): Promise<number> {
+    return this.reservationRepo
+      .createQueryBuilder('r')
+      .where('r.voucher_id = :voucherId', { voucherId })
+      .andWhere('r.user_id = :userId', { userId })
+      .andWhere('r.status = :status', { status: ReservationStatus.LOCKED })
+      .andWhere('r.reserved_until > CURRENT_TIMESTAMP')
+      .getCount();
   }
 
   // --- TWO-PHASE RESERVATION ---
@@ -228,6 +408,7 @@ export class VoucherRepository {
     orderId: string;
     voucherId: string;
     userId: string;
+    userVoucherId?: string | null;
     ticketToken: string;
     discountAmount: number;
     reservedUntil: Date;
@@ -236,6 +417,7 @@ export class VoucherRepository {
       order_id: params.orderId,
       voucher_id: params.voucherId,
       user_id: params.userId,
+      user_voucher_id: params.userVoucherId ?? null,
       ticket_token: params.ticketToken,
       discount_amount: params.discountAmount,
       reserved_until: params.reservedUntil,
@@ -247,7 +429,7 @@ export class VoucherRepository {
   async findReservationsByOrder(orderId: string): Promise<VoucherReservation[]> {
     return this.reservationRepo.find({
       where: { order_id: orderId },
-      relations: { voucher: true },
+      relations: { voucher: { campaign: true } },
     });
   }
 
@@ -280,7 +462,38 @@ export class VoucherRepository {
 
   async getAllCampaigns(): Promise<Campaign[]> {
     return this.campaignRepo.find({
+      relations: { vouchers: true },
       order: { created_at: 'DESC' },
+    });
+  }
+
+  async findAvailableCoFundedCampaigns(restaurantId?: string): Promise<
+    Array<{
+      campaign: Campaign;
+      joined: boolean;
+      merchant_budget: MerchantCampaignBudget | null;
+    }>
+  > {
+    const campaigns = await this.campaignRepo.find({
+      where: {
+        sponsor_type: CampaignSponsor.CO_FUNDED,
+        emergency_killed: false,
+      },
+      order: { start_time: 'DESC' },
+    });
+
+    const budgets = restaurantId
+      ? await this.merchantBudgetRepo.find({ where: { restaurant_id: restaurantId } })
+      : [];
+    const budgetMap = new Map(budgets.map((b) => [b.campaign_id, b]));
+
+    return campaigns.map((campaign) => {
+      const budget = budgetMap.get(campaign.id) ?? null;
+      return {
+        campaign,
+        joined: Boolean(budget),
+        merchant_budget: budget,
+      };
     });
   }
 

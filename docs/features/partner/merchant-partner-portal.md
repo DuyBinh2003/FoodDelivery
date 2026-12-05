@@ -67,3 +67,7 @@ graph TD
 ### 3.4. Bảo Mật & Phân Quyền
 - Tất cả các endpoint quản trị đối tác (`/restaurants/partner/...`) đều yêu cầu Bearer JWT token hợp lệ.
 - Hệ thống luôn kiểm tra `restaurant.owner_id === req.user.id`. Tuyệt đối không cho phép chủ quán này thao tác trên quán của người khác.
+
+### 3.5. Quản Lý Khuyến Mãi & Đồng Tài Trợ (`/partner/promotions`)
+- **Voucher riêng của Quán**: Đối tác tạo/sửa/tạm dừng/xóa mềm voucher thuộc nhóm `MERCHANT_DISCOUNT` (`PERCENTAGE` hoặc `FIXED_AMOUNT`), cấu hình khung giờ vàng, đơn tối thiểu, lượt/khách và các quy tắc điều kiện (`Rule Builder`). Mọi thao tác đều bị ràng buộc quyền sở hữu nhà hàng tại `order-service`.
+- **Chiến dịch Đồng Tài Trợ (Co-Funded)**: Xem danh sách các chiến dịch `CO_FUNDED` của Sàn kèm tỷ lệ chia sẻ chi phí và đăng ký tham gia với trần ngân sách bảo vệ (`merchant_budget_cap`) để tránh chi vượt mức dự kiến.

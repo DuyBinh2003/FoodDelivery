@@ -30,6 +30,26 @@ export class ProcessPaymentDto {
   @IsString()
   deliveryFee?: string;
 
+  @IsOptional()
+  @IsString()
+  platformVoucherDiscount?: string;
+
+  @IsOptional()
+  @IsString()
+  merchantVoucherDiscount?: string;
+
+  @IsOptional()
+  @IsString()
+  partnerVoucherDiscount?: string;
+
+  @IsOptional()
+  @IsString()
+  shippingDiscount?: string;
+
+  @IsOptional()
+  @IsString()
+  pointsDiscount?: string;
+
   @IsEnum(PaymentMethodType)
   @IsNotEmpty()
   paymentMethod!: PaymentMethodType;

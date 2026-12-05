@@ -9,13 +9,16 @@ export interface CreateOrderPayload {
   recipient_name?: string;
   recipient_phone?: string;
   note?: string;
-  payment_method?: 'CASH' | 'MOMO' | 'VNPAY';
+  payment_method?: 'CASH' | 'COD' | 'WALLET' | 'MOMO' | 'VNPAY';
   points_to_use?: number;
   voucher_id?: string;
   voucher_code?: string;
+  voucher_ids?: string[];
+  voucher_codes?: string[];
   items: Array<{
     menu_item_id: string;
     name?: string;
+    category?: string;
     quantity: number;
     unit_price: number;
     options?: string[];

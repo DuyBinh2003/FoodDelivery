@@ -20,6 +20,7 @@ import {
   ChefHat,
   Banknote,
   Clock,
+  Tag,
 } from 'lucide-react';
 import { OperatingHoursDialog } from './operating-hours-dialog';
 import {
@@ -446,6 +447,14 @@ export function PartnerDashboard() {
               <Clock className="w-4 h-4 text-primary" />
               <span>Giờ mở cửa</span>
             </button>
+
+            <Link
+              href="/partner/promotions"
+              className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/15 text-xs font-bold text-amber-700 dark:text-amber-300 border border-amber-500/25 transition-colors"
+            >
+              <Tag className="w-4 h-4" />
+              <span>Khuyến mãi & Voucher</span>
+            </Link>
 
             <button
               type="button"

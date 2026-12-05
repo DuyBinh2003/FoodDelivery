@@ -42,6 +42,10 @@ import { ClaimVoucherUseCase } from '@/modules/orders/usecases/claim-voucher.use
 import { GetUserVoucherWalletUseCase } from '@/modules/orders/usecases/get-user-voucher-wallet.usecase.js';
 import { GetVoucherFeedUseCase } from '@/modules/orders/usecases/get-voucher-feed.usecase.js';
 import { RecommendBestComboUseCase } from '@/modules/orders/usecases/recommend-best-combo.usecase.js';
+import { EvaluateVoucherSelectionUseCase } from '@/modules/orders/usecases/evaluate-voucher-selection.usecase.js';
+import { ManageVouchersUseCase } from '@/modules/orders/usecases/manage-vouchers.usecase.js';
+import { VoucherCalculatorService } from '@/modules/orders/services/voucher-calculator.service.js';
+import { VoucherRuleEvaluatorService } from '@/modules/orders/services/voucher-rule-evaluator.service.js';
 import { ReserveVouchersUseCase } from '@/modules/orders/usecases/reserve-vouchers.usecase.js';
 import { CommitVoucherReservationUseCase } from '@/modules/orders/usecases/commit-voucher-reservation.usecase.js';
 import { ReleaseVoucherReservationUseCase } from '@/modules/orders/usecases/release-voucher-reservation.usecase.js';
@@ -100,6 +104,8 @@ import { StorageModule } from '@/common/storage/index.js';
     GetAvailableDriverTripsUseCase,
     GetRestaurantOrdersUseCase,
     VoucherRepository,
+    VoucherCalculatorService,
+    VoucherRuleEvaluatorService,
     CreateVoucherUseCase,
     ValidateVoucherUseCase,
     ApplyVoucherUseCase,
@@ -109,6 +115,8 @@ import { StorageModule } from '@/common/storage/index.js';
     GetUserVoucherWalletUseCase,
     GetVoucherFeedUseCase,
     RecommendBestComboUseCase,
+    EvaluateVoucherSelectionUseCase,
+    ManageVouchersUseCase,
     ReserveVouchersUseCase,
     CommitVoucherReservationUseCase,
     ReleaseVoucherReservationUseCase,
@@ -141,6 +149,8 @@ import { StorageModule } from '@/common/storage/index.js';
     GetAvailableDriverTripsUseCase,
     GetRestaurantOrdersUseCase,
     VoucherRepository,
+    VoucherCalculatorService,
+    VoucherRuleEvaluatorService,
     CreateVoucherUseCase,
     ValidateVoucherUseCase,
     ApplyVoucherUseCase,
@@ -150,6 +160,8 @@ import { StorageModule } from '@/common/storage/index.js';
     GetUserVoucherWalletUseCase,
     GetVoucherFeedUseCase,
     RecommendBestComboUseCase,
+    EvaluateVoucherSelectionUseCase,
+    ManageVouchersUseCase,
     ReserveVouchersUseCase,
     CommitVoucherReservationUseCase,
     ReleaseVoucherReservationUseCase,

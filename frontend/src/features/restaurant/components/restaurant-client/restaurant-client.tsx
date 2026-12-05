@@ -16,6 +16,7 @@ import { AddToCartDialog } from '@/features/restaurant/components/add-to-cart-di
 import { RestaurantHeader } from '@/features/restaurant/components/restaurant-header/restaurant-header';
 import { FloatingBottomCart } from '@/features/restaurant/components/floating-bottom-cart/floating-bottom-cart';
 import { RestaurantClosedBanner } from '@/features/restaurant/components/RestaurantClosedBanner';
+import { RestaurantVoucherStrip } from '@/features/promotions/components/restaurant-voucher-strip';
 import { getOperatingStatus } from '@/features/restaurant/api';
 import type { RestaurantOperatingStatus } from '@/features/restaurant/types/operating-hours.types';
 import { Badge } from '@/components/ui/badge';
@@ -239,6 +240,9 @@ export function RestaurantClient({ restaurant, menuItems }: RestaurantClientProp
 
         {/* Operating Hours Alert Banner */}
         <RestaurantClosedBanner status={operatingStatus} />
+
+        {/* Restaurant & Platform Vouchers Strip */}
+        <RestaurantVoucherStrip restaurantId={restaurant.id} />
 
         {/* 3. Search and Count Bar */}
         <div className="mb-6 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">

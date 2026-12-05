@@ -1,4 +1,5 @@
 export enum VoucherSponsor {
   PLATFORM = 'PLATFORM',
   MERCHANT = 'MERCHANT',
+  PAYMENT_PARTNER = 'PAYMENT_PARTNER',
 }
