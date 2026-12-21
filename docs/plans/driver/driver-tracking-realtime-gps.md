@@ -5,7 +5,7 @@
 > **Tác giả:** `@planner` (Điều phối bởi `@orchestrator`)  
 > **Miền nghiệp vụ:** `driver`  
 > **Issue liên kết:** [#28 (Driver Tracking - Real-time GPS)](https://github.com/DuyBinh2003/FoodDelivery/pull/65)  
-> **Tài liệu tham chiếu:** `docs/services/driver-service.md`, `docs/services/order-service.md`, `docs/architecture/`  
+> **Tài liệu tham chiếu:** `docs/engineering/services/driver-service.md`, `docs/engineering/services/order-service.md`, `docs/engineering/architecture/`
 
 ---
 
@@ -188,4 +188,4 @@ sequenceDiagram
 ### Documentation:
 - `docs/plans/driver/driver-tracking-realtime-gps.md` (Mới: File kế hoạch này)
 - `docs/plans/README.md` (Chỉnh sửa: Cập nhật Master Query Matrix)
-- `docs/services/driver-service.md` (Chỉnh sửa sau khi hoàn thành: Cập nhật API và WebSocket spec)
+- `docs/engineering/services/driver-service.md` (Chỉnh sửa sau khi hoàn thành: Cập nhật API và WebSocket spec)

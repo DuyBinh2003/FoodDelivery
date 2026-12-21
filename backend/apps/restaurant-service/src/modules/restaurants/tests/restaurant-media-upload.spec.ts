@@ -2,7 +2,7 @@
  * @file restaurant-media-upload.spec.ts
  * @description Unit tests for restaurant media upload (dishes and banners) via LocalStack S3
  * @trace docs/plans/platform/localstack-s3-asset-storage.md
- * @trace docs/services/restaurant-service.md # POST /api/restaurants/upload
+ * @trace docs/engineering/services/restaurant-service.md # POST /api/restaurants/upload
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';

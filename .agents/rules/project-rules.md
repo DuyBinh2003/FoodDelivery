@@ -7,13 +7,7 @@ Các quy tắc này bổ sung và không thay thế `AGENTS.md` ở root.
 
 ## QUY TRÌNH LÀM VIỆC CỐT LÕI
 
-Mọi task mới từ Người dùng đều vận hành theo quy trình **Autonomous Closed-Loop Pipeline** 5 giai đoạn:
-
-1. **Plan** → tạo `docs/plans/<category>/<task>.md` (trạng thái `[DRAFT]`).
-2. **Approval Checkpoint** → hỏi xác nhận Người dùng trước khi code.
-3. **Code** → lập trình chính xác theo Plan đã duyệt.
-4. **Test & CI Gate** → viết Vitest 3 nhánh, vượt qua 4 bước CI Gate (lint → tsc → test → build).
-5. **Review & Docs Sync** → Reviewer audit, đồng bộ tài liệu `docs/`.
+Áp dụng [AGENTS.md](../../AGENTS.md) và [Orchestrator](../agents/orchestrator.md). Mỗi nghiệp vụ có việc dùng chung một issue mở, duyệt trong chat hoặc issue. Giữ checklist dang dở qua nhiều phiên. Không tạo file kế hoạch trong repo.
 
 ---
 
@@ -28,7 +22,7 @@ Mọi task mới từ Người dùng đều vận hành theo quy trình **Autono
 
 ## QUY CHUẨN KIỂM THỬ
 
-- Unit Test Vitest bắt buộc có **Traceability Header** trỏ về file plan.
+- Unit Test Vitest bắt buộc có **Traceability Header** trỏ về tài liệu hiện hành.
 - Phủ đủ **3 nhánh**: Happy Path, Edge Cases, Error/Rejection Flow.
 - CI Gate phải **100% xanh** trước khi nghiệm thu:
   - `npm run lint` → 0 errors/warnings

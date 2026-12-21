@@ -2,7 +2,7 @@
  * @file order-media-upload.spec.ts
  * @description Unit tests for order review media upload via LocalStack S3
  * @trace docs/plans/customer/order-review-image-upload-and-toast-fix.md
- * @trace docs/services/order-service.md # POST /api/orders/upload
+ * @trace docs/engineering/services/order-service.md # POST /api/orders/upload
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';

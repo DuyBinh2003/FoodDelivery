@@ -5,7 +5,7 @@
 > **Tác giả:** `@planner` (Phối hợp qua `/grill-me` và điều phối bởi `@orchestrator`)  
 > **Nhánh phát triển:** `feature/issue-88-enterprise-voucher-engine`  
 > **GitHub Issue:** #88  
-> **Tài liệu tham chiếu:** `docs/services/order-service.md`, `docs/services/payment-service.md`, `docs/business/business-roadmap.md`, `docs/plans/platform/promotion-voucher-engine.md`  
+> **Tài liệu tham chiếu:** `docs/engineering/services/order-service.md`, `docs/engineering/services/payment-service.md`, `docs/plans/business-roadmap.md`, `docs/plans/platform/promotion-voucher-engine.md`
 > **Ngày hoàn thành nghiệm thu:** 2026-10-29  
 > **Kết quả Local CI Gate:** Linter 0 warnings/errors, TypeScript 0 errors, Tests 100% pass (Backend 79/79, Frontend 134/134), Build thành công cả Backend & Frontend.
 

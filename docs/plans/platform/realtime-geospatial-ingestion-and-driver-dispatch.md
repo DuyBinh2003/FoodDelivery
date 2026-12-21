@@ -34,9 +34,9 @@
 
 | File / Component | Hiện trạng | Hành động cần thực hiện |
 | :--- | :--- | :--- |
-| [`backend/apps/delivery-service/src/modules/delivery/gateways`](file:///d:/code/FoodDelivery/backend/apps/delivery-service) | Gateway nhận socket đang broadcast JSON trực tiếp và lưu tọa độ vào memory local của single node. | Tích hợp Redis Adapter cho Socket.IO cluster, dùng `Redis Geo` phân tán. |
-| [`backend/apps/delivery-service/src/modules/delivery/usecases`](file:///d:/code/FoodDelivery/backend/apps/delivery-service) | Thuật toán dispatch tìm tài xế chưa tối ưu hóa chỉ mục spatial in-memory. | Xây dựng `SpatialMatchingEngine` sử dụng Redis GEO và chấm điểm đa tiêu chí. |
-| [`backend/libs/common/src`](file:///d:/code/FoodDelivery/backend/libs/common) | Chưa có module tính toán không gian địa lý dùng chung. | Xây dựng `GeoSpatialModule` cung cấp các hàm khoảng cách Haversine, H3 index mapper. |
+| [`backend/apps/delivery-service/src/modules/delivery/gateways`](../../../backend/apps/delivery-service) | Gateway nhận socket đang broadcast JSON trực tiếp và lưu tọa độ vào memory local của single node. | Tích hợp Redis Adapter cho Socket.IO cluster, dùng `Redis Geo` phân tán. |
+| [`backend/apps/delivery-service/src/modules/delivery/usecases`](../../../backend/apps/delivery-service) | Thuật toán dispatch tìm tài xế chưa tối ưu hóa chỉ mục spatial in-memory. | Xây dựng `SpatialMatchingEngine` sử dụng Redis GEO và chấm điểm đa tiêu chí. |
+| [`backend/libs/common/src`](../../../backend/libs/common) | Chưa có module tính toán không gian địa lý dùng chung. | Xây dựng `GeoSpatialModule` cung cấp các hàm khoảng cách Haversine, H3 index mapper. |
 
 ---
 

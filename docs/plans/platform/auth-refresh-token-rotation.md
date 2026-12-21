@@ -35,10 +35,10 @@
 
 | File / Component | Hiện trạng | Hành động cần thực hiện |
 | :--- | :--- | :--- |
-| [`backend/apps/user-service/src/modules/auth/auth.controller.ts`](file:///d:/code/FoodDelivery/backend/apps/user-service/src/modules/auth/auth.controller.ts) | Chỉ có `POST /auth/register` và `POST /auth/login`. | Thêm `POST /auth/refresh` và `POST /auth/logout`. |
-| [`backend/apps/user-service/src/modules/auth/usecases/login.usecase.ts`](file:///d:/code/FoodDelivery/backend/apps/user-service/src/modules/auth/usecases/login.usecase.ts) | Trả về `access_token` duy nhất. | Cấp cả `access_token` và `refresh_token`, lưu hash vào Redis. |
-| [`backend/apps/user-service/src/modules/auth/strategies/jwt.strategy.ts`](file:///d:/code/FoodDelivery/backend/apps/user-service/src/modules/auth/strategies/jwt.strategy.ts) | Dùng `payload: any`, không check blacklist. | Định nghĩa `JwtPayload` type-safe, kiểm tra token trong Redis Blacklist. |
-| [`backend/apps/user-service/src/modules/auth/auth.module.ts`](file:///d:/code/FoodDelivery/backend/apps/user-service/src/modules/auth/auth.module.ts) | `signOptions: { expiresIn: configService.get<any>('jwt.expiresIn') }`. | Sửa `any` thành type rõ ràng, đăng ký `AuthRedisRepository`, `RefreshTokenUseCase`, `LogoutUseCase`. |
+| [`backend/apps/user-service/src/modules/auth/auth.controller.ts`](../../../backend/apps/user-service/src/modules/auth/auth.controller.ts) | Chỉ có `POST /auth/register` và `POST /auth/login`. | Thêm `POST /auth/refresh` và `POST /auth/logout`. |
+| [`backend/apps/user-service/src/modules/auth/usecases/login.usecase.ts`](../../../backend/apps/user-service/src/modules/auth/usecases/login.usecase.ts) | Trả về `access_token` duy nhất. | Cấp cả `access_token` và `refresh_token`, lưu hash vào Redis. |
+| [`backend/apps/user-service/src/modules/auth/strategies/jwt.strategy.ts`](../../../backend/apps/user-service/src/modules/auth/strategies/jwt.strategy.ts) | Dùng `payload: any`, không check blacklist. | Định nghĩa `JwtPayload` type-safe, kiểm tra token trong Redis Blacklist. |
+| [`backend/apps/user-service/src/modules/auth/auth.module.ts`](../../../backend/apps/user-service/src/modules/auth/auth.module.ts) | `signOptions: { expiresIn: configService.get<any>('jwt.expiresIn') }`. | Sửa `any` thành type rõ ràng, đăng ký `AuthRedisRepository`, `RefreshTokenUseCase`, `LogoutUseCase`. |
 
 ---
 
@@ -113,7 +113,7 @@ sequenceDiagram
 | `backend/apps/user-service/src/modules/auth/auth.module.ts` | `MODIFY` | Khai báo các use cases và repository mới, loại bỏ `any`. |
 | `backend/apps/user-service/src/modules/auth/tests/auth-refresh-token-rotation.spec.ts` | `CREATE` | Unit test 3 nhánh bám sát kịch bản. |
 | `docs/plans/README.md` | `MODIFY` | Cập nhật Master Query Matrix. |
-| `docs/services/user-service.md` | `MODIFY` | Bổ sung tài liệu REST API `/auth/refresh` và `/auth/logout`. |
+| `docs/engineering/services/user-service.md` | `MODIFY` | Bổ sung tài liệu REST API `/auth/refresh` và `/auth/logout`. |
 
 ---
 
@@ -141,4 +141,4 @@ sequenceDiagram
 1. **Linter**: `npm run lint` trên backend đạt **0 warnings, 0 errors**.
 2. **Type Check**: `npx tsc -p apps/user-service/tsconfig.json --noEmit` đạt **0 errors** (cấm mọi dạng `any`).
 3. **Unit Tests**: `npm test` đạt **100% pass**, đặc biệt file `auth-refresh-token-rotation.spec.ts` pass toàn bộ các kịch bản HP, EC, EF.
-4. **Docs Sync**: Cập nhật đồng bộ `docs/services/user-service.md` và `docs/plans/README.md`.
+4. **Docs Sync**: Cập nhật đồng bộ `docs/engineering/services/user-service.md` và `docs/plans/README.md`.

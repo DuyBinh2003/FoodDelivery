@@ -3,7 +3,7 @@
  * @description Unit tests for Loyalty Points & Rewards Engine (Tích điểm, quy đổi và hoàn trả điểm thưởng)
  * @traceability
  *   - Plan: docs/plans/platform/loyalty-points-rewards-engine.md
- *   - Doc: docs/business/business-roadmap.md (Issue C6 - Epic 2)
+ *   - Doc: docs/engineering/services/user-service.md
  *   - Scenarios: Happy Path, Edge Cases, Error / Rejection Flow
  *   - Use Cases: BurnPointsUseCase, EarnPointsUseCase, RefundPointsUseCase, GetLoyaltyProfileUseCase
  */

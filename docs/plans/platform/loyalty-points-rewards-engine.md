@@ -4,7 +4,7 @@
 > **Trạng thái:** `[COMPLETED]`  
 > **Tác giả:** `@planner` (Điều phối bởi `@orchestrator`)  
 > **Nhánh phát triển:** `19-promotionvoucher-engine` (PR #64)  
-> **Tài liệu nghiệp vụ liên quan:** `docs/business/business-roadmap.md` (Issue C6 - Epic 2)
+> **Tài liệu nghiệp vụ liên quan:** `docs/plans/business-roadmap.md` (Issue C6 - Epic 2)
 
 ---
 
@@ -193,4 +193,4 @@ Cập nhật bảng `t_order`:
 - [ ] Bảng cơ sở dữ liệu `m_loyalty_wallet` và `t_loyalty_transaction` tuân thủ quy chuẩn `schema_user`.
 - [ ] Bộ test Vitest phủ đủ 3 nhánh (Happy Path, Edge Cases, Error Flow) đạt 100% pass (`npm test`).
 - [ ] Reviewer audit độc lập không phát hiện lỗi tiềm ẩn hoặc vi phạm quy chuẩn.
-- [ ] Tài liệu `docs/services/user-service.md` và `docs/services/order-service.md` được cập nhật đồng bộ.
+- [ ] Tài liệu `docs/engineering/services/user-service.md` và `docs/engineering/services/order-service.md` được cập nhật đồng bộ.

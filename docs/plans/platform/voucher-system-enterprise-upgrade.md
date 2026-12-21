@@ -3,7 +3,7 @@
 > **Mã công việc (Task Code):** `voucher-system-enterprise-upgrade`  
 > **Trạng thái:** `[COMPLETED]`  
 > **Tác giả:** `@planner` (Phối hợp phỏng vấn `/grill-me` cùng Người dùng)  
-> **Tài liệu tham chiếu:** `docs/plans/platform/enterprise-voucher-management-engine.md`, `docs/services/order-service.md`, `docs/services/payment-service.md`, `docs/architecture/database-schema-strategy.md`  
+> **Tài liệu tham chiếu:** `docs/plans/platform/enterprise-voucher-management-engine.md`, `docs/engineering/services/order-service.md`, `docs/engineering/services/payment-service.md`, `docs/engineering/database/database-schema-strategy.md`
 > **Kết quả Local CI Gate:** Backend Lint 0 warnings/errors, TypeScript 0 errors (`order-service`, `payment-service`, `frontend`), Backend Vitest 51/51 files (402/402 tests pass), Frontend Tests 88 suites (214/214 tests pass), Build thành công cả 8 Backend microservices và Frontend Next.js.
 
 ---
@@ -246,7 +246,7 @@ flowchart LR
    - `npm test` (100% pass toàn bộ unit tests Vitest)
    - `npm run build` (Biên dịch thành công cả Backend & Frontend)
 2. Cập nhật đồng bộ tài liệu chính thức sau nghiệm thu (`documentation-policy`):
-   - `docs/services/order-service.md` (cập nhật toàn bộ API Voucher/Campaign mới, Order voucher breakdown schema, Rule Engine).
-   - `docs/services/payment-service.md` (cập nhật hạch toán voucher theo nguồn tài trợ & webhook commit/release).
-   - `docs/features/customer/`, `docs/features/partner/`, `docs/features/admin/` (tài liệu hóa luồng 3 tác nhân).
+   - `docs/engineering/services/order-service.md` (cập nhật toàn bộ API Voucher/Campaign mới, Order voucher breakdown schema, Rule Engine).
+   - `docs/engineering/services/payment-service.md` (cập nhật hạch toán voucher theo nguồn tài trợ & webhook commit/release).
+   - `docs/business/ordering/`, `docs/business/restaurant/`, `docs/business/customer-support/` (tài liệu hóa luồng 3 tác nhân).
    - Cập nhật trạng thái plan trong `docs/plans/README.md` sang `[COMPLETED]`.

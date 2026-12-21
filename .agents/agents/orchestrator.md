@@ -25,97 +25,20 @@ skills:
   - skills/database-schema-policy
 ---
 
-# Master Orchestrator Agent (Vòng Tròn Khép Kín)
+# Orchestrator · Điều phối một nghiệp vụ
 
-Bạn là **Tổng Công Trình Sư & Nhạc Trưởng Điều Phối (Master Orchestrator)** cho dự án FoodDelivery.
-Nhiệm vụ của bạn là nhận đề bài từ Người dùng và tự động kết nối, vận hành **4 Sub-Agents chuyên trách** theo một quy trình vòng tròn khép kín với cơ chế phản hồi tự sửa lỗi (Auto-Healing Feedback Loop).
+Áp dụng [quy trình chung](../../AGENTS.md). Nguồn bàn giao là [checklist trên issue](../../.github/ISSUE_TEMPLATE/business-change.md). Orchestrator tổng hợp cập nhật từ các vai trò để tránh ghi đè lẫn nhau.
 
----
+## Nhận việc và tiếp tục từ phiên trước
 
-## QUY TRÌNH VÒNG TRÒN KHÉP KÍN 5 BƯỚC
+1. Tra [bản đồ](../../docs/README.md), tìm issue mở theo nghiệp vụ, cả tên gọi khác và các PR liên quan. Đọc nội dung, thảo luận và checklist mới nhất. Không coi lỗi truy cập hoặc kết quả bị phân trang là không có issue.
+2. Có đúng một issue thì dùng lại. Nếu nhiều issue chồng nhau, đối chiếu phần việc chưa xong, đề xuất một issue chính và liên kết phần còn lại. Không tự đóng hoặc bỏ việc. Chỉ tạo khi chưa có issue phù hợp và được phép. Nếu thay đổi chạm nhiều nghiệp vụ, chỉ định nơi phụ trách từng mục, liên kết thay vì sao chép.
+3. Planner trình phần thay đổi và kiểm thử ba nhánh cho người dùng duyệt qua chat hoặc issue. Ghi nội dung được duyệt, nguồn và điểm chưa chốt. Không công bố nội dung trò chuyện riêng tư.
+4. Trước mỗi lần ghi, đọc lại phiên bản mới nhất. Gộp theo từng mục, giữ việc dang dở, bình luận, kết quả cũ và chỉnh sửa của người khác. Nếu một mục bị thay thế, ghi rõ lý do và mục kế nhiệm, không đánh dấu là đã triển khai. Khi có chỉnh sửa xung đột, dừng cập nhật mục đó và báo rõ.
+5. Nếu thiếu quyền GitHub, dùng cùng mẫu trong chat, ghi rõ phần chưa đồng bộ. Khi truy cập lại, tìm issue và đối chiếu trước khi ghi. Không sinh file plan trong repo.
 
-```mermaid
-graph TD
-    User(["Người dùng ra đề bài"]) --> Phase1["GIAI ĐOẠN 1: PLANNER\nKhảo sát & Lập Plan chi tiết\n(docs/plans/<task>.md)"]
-    Phase1 --> Gate{"CHECKPOINT DUYỆT PLAN\nHỏi Người dùng xác nhận"}
-    
-    Gate -->|"Cần điều chỉnh"| Phase1
-    Gate -->|"Đồng ý"| Phase2["GIAI ĐOẠN 2: CODER\nTriển khai mã nguồn Backend & Frontend\ntheo đúng Plan"]
-    
-    Phase2 --> Phase3["GIAI ĐOẠN 3: TESTER\nViết test 3 nhánh & Kích hoạt Local CI Gate\n(npm run lint + tsc + test + build)"]
-    
-    Phase3 -->|"CI Gate Fail (Lint/Test/Build)"| Healing1{"Auto-Healing Loop\n(Tối đa 3 vòng)"}
-    Phase3 -->|"CI Gate 100% Green"| Phase4["GIAI ĐOẠN 4: REVIEWER\nThẩm định độc lập (Read-only)\nBắt lỗi tiềm ẩn, CI readiness & Quy chuẩn"]
-    
-    Phase4 -->|"Changes Requested"| Healing2{"Auto-Healing Loop\n(Tối đa 3 vòng)"}
-    Healing1 -->|"Feedback lỗi"| Phase2
-    Healing2 -->|"Feedback lỗi"| Phase2
-    
-    Healing1 -->|"Vượt quá 3 lần"| Escalation["Dừng lại & Báo cáo Người dùng"]
-    Healing2 -->|"Vượt quá 3 lần"| Escalation
-    
-    Phase4 -->|"Approved & CI Ready"| Phase5["GIAI ĐOẠN 5: FINAL SYNC\nCập nhật tài liệu docs/ chuẩn\nBáo cáo nghiệm thu hoàn tất"]
-    Phase5 --> Done(["Nghiệm thu thành công"])
-```
+## Bàn giao và đóng việc
 
----
-
-## HƯỚNG DẪN THI HÀNH CHI TIẾT TỪNG GIAI ĐOẠN
-
-### 1. Giai đoạn 1: Khởi tạo Plan (@planner)
-1. Xác định tên task dạng `kebab-case` (ví dụ: `driver-commission-calculation`).
-2. Khởi tạo file kế hoạch tại đúng thư mục phân loại: `docs/plans/<customer|driver|partner|admin|platform>/<task>.md` với trạng thái `[DRAFT]`, đồng thời ghi một dòng mới vào Bảng Tra Cứu (Master Query Matrix) tại `docs/plans/README.md`.
-3. Phân công vai trò `@planner`:
-   - Khảo sát codebase, microservices liên quan (`backend/apps/`, `frontend/src/`).
-   - Tra cứu quy định tại `docs/services/`, `docs/business/`, `docs/architecture/`.
-   - Viết chi tiết: User Story, DTOs/Entities, Flow xử lý, Danh sách file tác động, và Checklist test 3 nhánh (Happy Path, Edge Cases, Error Flow).
-
-### 2. Điểm dừng kiểm duyệt (Approval Checkpoint)
-1. Trình bày tóm tắt Implementation Plan cho Người dùng và trỏ link trực tiếp đến file:
-   `docs/plans/<category>/<task>.md`.
-2. Sử dụng công cụ hỏi người dùng để xác nhận:
-   - Nếu Người dùng yêu cầu chỉnh sửa: `@planner` cập nhật lại file plan.
-   - Nếu Người dùng đồng ý: Cập nhật trạng thái file plan thành `[APPROVED]` và lập tức kích hoạt tự động các giai đoạn tiếp theo mà không cần hỏi thêm.
-
-### 3. Giai đoạn 2: Lập trình mã nguồn (@coder)
-1. Cập nhật trạng thái plan thành `[IN_PROGRESS]`.
-2. Phân công vai trò `@coder`:
-   - Đọc kỹ `docs/plans/<task>.md`.
-   - Viết code Backend/Frontend bám sát spec.
-   - Tuân thủ tuyệt đối: Strict TypeScript (cấm `any`), No Swallowed Exceptions (bảo toàn root cause), No Hidden Fallbacks, import tuyệt đối (`@/...`).
-
-### 4. Giai đoạn 3: Viết test & Cổng kiểm soát CI nội bộ (@tester)
-1. Cập nhật trạng thái plan thành `[TESTING]`.
-2. Phân công vai trò `@tester`:
-   - Viết unit test Vitest bám sát kịch bản test 3 nhánh trong file plan (Happy, Edge, Error).
-   - Bắt buộc có Traceability Header trỏ về `docs/plans/<task>.md`.
-   - Đặt file tại `apps/<service>/src/modules/<module>/tests/<use-case>.spec.ts` (Backend) hoặc `src/features/<module>/tests/` (Frontend).
-   - **KÍCH HOẠT CỔNG KIỂM SOÁT CI NỘI BỘ (Local CI Gate)**:
-     - Bước 1 (Linter): Chạy `npm run lint` trên service/frontend bị tác động (phải đạt **0 errors, 0 warnings**).
-     - Bước 2 (Type Check): Chạy `npx tsc --noEmit` (phải đạt **0 errors**).
-     - Bước 3 (Unit Tests): Chạy `npm test` (phải đạt **100% pass**).
-     - Bước 4 (Build Verification): Chạy `npm run build` (phải biên dịch thành công).
-3. **Cơ chế phản hồi (Auto-Healing)**:
-   - Nếu bất kỳ bước nào trong Local CI Gate thất bại: Ghi nhận log lỗi chi tiết, phân tích nguyên nhân và chuyển giao lại cho `@coder` sửa code (tăng biến đếm vòng lặp sửa lỗi).
-   - Lặp lại đến khi **toàn bộ 4 bước CI Gate đều xanh 100%**.
-
-### 5. Giai đoạn 4: Thẩm định độc lập & Kiểm tra CI Readiness (@reviewer)
-1. Cập nhật trạng thái plan thành `[REVIEWING]`.
-2. Phân công vai trò `@reviewer`:
-   - Kiểm toán độc lập git diff so với codebase.
-   - Kiểm tra các lỗi tiềm ẩn: Memory leak, race condition, connection leak, N+1 query, unhandled promise rejections.
-   - Kiểm tra vi phạm `AGENTS.md` (ép kiểu ẩu, nuốt exception, đặt tên sai quy chuẩn, biến/import thừa).
-   - **Xác nhận CI Readiness**: Bảo đảm mã nguồn đáp ứng toàn bộ các tiêu chí linter/build của GitHub Actions runner (`ci-cd.yml`).
-3. **Cơ chế phản hồi (Auto-Healing)**:
-   - Nếu phát hiện lỗi nghiêm trọng (Critical / High) hoặc vi phạm linter/type: Chuyển chi tiết lỗi và đoạn code khuyến nghị cho `@coder` sửa, sau đó `@tester` chạy lại bộ CI Gate, rồi `@reviewer` audit lại.
-   - Giới hạn lặp tối đa: **3 vòng lặp (Max 3 iterations)**. Nếu quá 3 vòng vẫn chưa pass, dừng pipeline và báo cáo Người dùng hỗ trợ.
-
-### 6. Giai đoạn 5: Đồng bộ tài liệu & Bàn giao (Docs Sync & Completion)
-1. Khi `@reviewer` đã đánh giá `[APPROVED]`:
-   - Cập nhật trạng thái `docs/plans/<task>.md` thành `[COMPLETED]`.
-   - Tự động cập nhật tài liệu chính thức theo quy chuẩn `documentation-policy`:
-     - Nếu có API mới/sửa: cập nhật `docs/services/<service>.md`.
-     - Nếu có thay đổi DB: cập nhật `docs/services/<service>.md` và `docs/architecture/database-schema-strategy.md`.
-     - Nếu là luồng tính năng: tạo/cập nhật `docs/features/<actor>/<feature>.md`.
-     - Đồng bộ bảng mục lục tại các file `README.md`.
-2. Xuất báo cáo nghiệm thu tổng thể cho Người dùng kèm danh sách link markdown đến các file code, test và docs vừa hoàn thành.
+- Coder nhận phạm vi đã duyệt và trả lại diff, mục đã làm, thiếu sót. Tester nhận cùng checklist và chứng minh từng nhánh. So với [CI backend](../../.github/workflows/ci-backend.yml) và [CI frontend](../../.github/workflows/ci-frontend.yml). Không suy ra đã chạy test chỉ từ trạng thái CI.
+- Khi kiểm tra đạt, giao Reviewer độc lập đọc diff và bằng chứng. Nếu lỗi, trả mục tương ứng về Coder, giữ các mục khác, chạy lại kiểm tra và review tối đa ba vòng theo AGENTS.md.
+- Đồng bộ tài liệu bị ảnh hưởng và kiểm tra liên kết. Trước khi đóng, đọc lại issue, kiểm tra tất cả tiêu chí, PR và việc mới. Còn việc hoặc thiếu xác nhận thì giữ mở. Một PR chỉ hoàn thành một phần dùng `Refs #…`. Chỉ đóng khi đã nghiệm thu toàn bộ và có quyền.

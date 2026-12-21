@@ -34,9 +34,9 @@
 
 | File / Component | Hiện trạng | Hành động cần thực hiện |
 | :--- | :--- | :--- |
-| [`backend/libs/common/src/cache`](file:///d:/code/FoodDelivery/backend/libs/common) | Chưa có thư viện chuyên trách chống Stampede và Distributed Lock chuẩn Redlock. | Xây dựng `CacheStampedeModule`, cung cấp `SingleflightLockService` và decorator `@DistributedCache`. |
-| [`backend/apps/restaurant-service/src/modules/menu`](file:///d:/code/FoodDelivery/backend/apps/restaurant-service) | Query menu trực tiếp từ database hoặc get cache đơn giản qua Redis `GET`/`SET`. | Tích hợp thuật toán XFetch và Singleflight Lock vào method lấy menu/món ăn. |
-| [`backend/apps/order-service/src/modules/order/usecases/create-order.usecase.ts`](file:///d:/code/FoodDelivery/backend/apps/order-service) | Trừ tồn kho thông qua transaction DB trực tiếp (`UPDATE ... SET stock = stock - qty`). | Chuyển sang trừ tồn kho nguyên tử bằng Redis Lua Script trước khi ghi nhận đơn. |
+| [`backend/libs/common/src/cache`](../../../backend/libs/common) | Chưa có thư viện chuyên trách chống Stampede và Distributed Lock chuẩn Redlock. | Xây dựng `CacheStampedeModule`, cung cấp `SingleflightLockService` và decorator `@DistributedCache`. |
+| [`backend/apps/restaurant-service/src/modules/menu`](../../../backend/apps/restaurant-service) | Query menu trực tiếp từ database hoặc get cache đơn giản qua Redis `GET`/`SET`. | Tích hợp thuật toán XFetch và Singleflight Lock vào method lấy menu/món ăn. |
+| [`backend/apps/order-service/src/modules/order/usecases/create-order.usecase.ts`](../../../backend/apps/order-service) | Trừ tồn kho thông qua transaction DB trực tiếp (`UPDATE ... SET stock = stock - qty`). | Chuyển sang trừ tồn kho nguyên tử bằng Redis Lua Script trước khi ghi nhận đơn. |
 
 ---
 

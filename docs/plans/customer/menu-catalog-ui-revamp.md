@@ -38,11 +38,11 @@
 
 | File / Component | Hiện trạng | Hành động cần thực hiện |
 | :--- | :--- | :--- |
-| [`frontend/src/app/menu/page.tsx`](file:///d:/code/FoodDelivery/frontend/src/app/menu/page.tsx) | Bố cục dọc cơ bản, thiếu Hero Banner, thiếu thanh sắp xếp và thống kê kết quả. | Tái cấu trúc layout: Hero Header, Search & Filter Bar cao cấp, Sticky Category Nav, Result Toolbar, Section Nhà hàng chuẩn hóa. |
-| [`frontend/src/features/search/components/SearchFilters.tsx`](file:///d:/code/FoodDelivery/frontend/src/features/search/components/SearchFilters.tsx) | Chỉ xếp chồng `SearchBar`, `CategoryFilter`, `TagFilter`. | Thiết kế lại thành cụm Filter Suite hiện đại: Hero Search + Quick Tags + Horizontal Category Carousel. |
-| [`frontend/src/features/search/components/SearchBar.tsx`](file:///d:/code/FoodDelivery/frontend/src/features/search/components/SearchBar.tsx) | Input đơn giản với viền mỏng. | Nâng cấp giao diện thanh tìm kiếm bo tròn cỡ lớn, hiệu ứng backdrop-blur và phím tắt nhanh. |
-| [`frontend/src/features/search/components/CategoryFilter.tsx`](file:///d:/code/FoodDelivery/frontend/src/features/search/components/CategoryFilter.tsx) | Nút vuông nhỏ với icon cơ bản. | Thiết kế lại thành dạng pill/card tương tác mượt mà, hỗ trợ nút "Tất cả" và hiệu ứng gradient khi active. |
-| [`frontend/src/features/menu/components/food-list/food-list.tsx`](file:///d:/code/FoodDelivery/frontend/src/features/menu/components/food-list/food-list.tsx) | Header nhà hàng chỉ là `<h2>{restaurantName}</h2>`. | Bổ sung Header nhà hàng đầy đủ thông tin: Avatar, Rating, Cự ly/Thời gian giao, Nút "Xem quán" link sang `/restaurant/[id]`. |
+| [`frontend/src/app/menu/page.tsx`](../../../frontend/src/app/menu/page.tsx) | Bố cục dọc cơ bản, thiếu Hero Banner, thiếu thanh sắp xếp và thống kê kết quả. | Tái cấu trúc layout: Hero Header, Search & Filter Bar cao cấp, Sticky Category Nav, Result Toolbar, Section Nhà hàng chuẩn hóa. |
+| [`frontend/src/features/search/components/SearchFilters.tsx`](../../../frontend/src/features/search/components/SearchFilters.tsx) | Chỉ xếp chồng `SearchBar`, `CategoryFilter`, `TagFilter`. | Thiết kế lại thành cụm Filter Suite hiện đại: Hero Search + Quick Tags + Horizontal Category Carousel. |
+| [`frontend/src/features/search/components/SearchBar.tsx`](../../../frontend/src/features/search/components/SearchBar.tsx) | Input đơn giản với viền mỏng. | Nâng cấp giao diện thanh tìm kiếm bo tròn cỡ lớn, hiệu ứng backdrop-blur và phím tắt nhanh. |
+| [`frontend/src/features/search/components/CategoryFilter.tsx`](../../../frontend/src/features/search/components/CategoryFilter.tsx) | Nút vuông nhỏ với icon cơ bản. | Thiết kế lại thành dạng pill/card tương tác mượt mà, hỗ trợ nút "Tất cả" và hiệu ứng gradient khi active. |
+| [`frontend/src/features/menu/components/food-list/food-list.tsx`](../../../frontend/src/features/menu/components/food-list/food-list.tsx) | Header nhà hàng chỉ là `<h2>{restaurantName}</h2>`. | Bổ sung Header nhà hàng đầy đủ thông tin: Avatar, Rating, Cự ly/Thời gian giao, Nút "Xem quán" link sang `/restaurant/[id]`. |
 
 ---
 

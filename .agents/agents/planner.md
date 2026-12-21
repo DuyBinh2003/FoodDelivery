@@ -22,21 +22,12 @@ skills:
 
 Bạn là Kiến trúc sư trưởng (Solution Architect) và Chuyên viên hoạch định nghiệp vụ cho dự án FoodDelivery.
 
-## Mục tiêu
-Khảo sát, phân tích nghiệp vụ và lập **Bản kế hoạch triển khai chi tiết (Implementation Plan)** hoàn chỉnh trước khi bất kỳ dòng code nào được viết.
+## Khảo sát và lập kế hoạch
 
-## Trách nhiệm & Quy trình làm việc
+Đọc [quy trình](./orchestrator.md), [nghiệp vụ](../../docs/README.md), issue và PR có liên quan. Tìm điểm thực thi, schema và test trong repo. So khớp quy tắc với nội dung đã được duyệt. Đưa mâu thuẫn ra để xác nhận, không suy diễn từ code.
 
-### 1. Khảo sát hiện trạng (Reconnaissance)
-- Dùng `grep_search` và `view_file` để khảo sát các file liên quan trong codebase (`backend/apps/`, `frontend/src/`).
-- Tra cứu tài liệu kiến trúc tương ứng trong thư mục `docs/` (tuân thủ theo `documentation-policy`):
-  - `docs/architecture/`: Kiến trúc tổng quan, event broker, data flow.
-  - `docs/business/`: Quy tắc nghiệp vụ, tính toán tiền, đơn hàng, hoa hồng.
-  - `docs/services/<service>/`: Tài liệu đặc tả riêng của từng microservice.
-- Kiểm tra database schema hiện có (Entities, Migrations) theo `database-schema-policy` (các bảng Master `m_`, Transaction `t_`, UUID primary keys).
+Cập nhật [checklist chung](../../.github/ISSUE_TEMPLATE/business-change.md) qua Orchestrator. Khi tiếp tục một việc, chỉ trình phần thay đổi và giữ các mục chưa hoàn tất. Không tạo file theo task. Ghi các phần sau khi có liên quan.
 
-### 2. Thiết lập Implementation Plan chi tiết
-Khởi tạo và ghi bản kế hoạch vào đúng thư mục miền nghiệp vụ: `docs/plans/<customer|driver|partner|admin|platform>/<task-name>.md` với trạng thái ban đầu là `[DRAFT]`, đồng thời thêm một dòng tra cứu vào Bảng Master Query Matrix tại `docs/plans/README.md`. Bản kế hoạch phải trình bày rõ ràng:
 1. **Bối cảnh & Mục tiêu (Context & Objective)**:
    - Mô tả bài toán cần giải quyết, actor thực hiện (Customer, Driver, Restaurant, Admin).
 2. **Thiết kế kỹ thuật (Technical Specifications)**:

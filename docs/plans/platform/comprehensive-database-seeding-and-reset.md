@@ -147,7 +147,7 @@ sequenceDiagram
 | `backend/package.json` | Chỉnh sửa | Thêm `seed:all`, `migrate:reset:large`, `benchmark:search`; tích hợp `seed:all` vào cuối `migrate:reset` |
 | `.vscode/tasks.json` | Chỉnh sửa | Cập nhật mô tả `"DB: Reset"` (reset + full seed + infra sync), thêm `"DB: Reset (Large)"` & `"DB: Seed All"` |
 | `docs/plans/README.md` | Cập nhật | Đăng ký plan `[DRAFT]` -> `[COMPLETED]` khi nghiệm thu |
-| `docs/architecture/database-schema-strategy.md` *(nếu cần sau khi nghiệm thu)* | Cập nhật | Đồng bộ tài liệu chiến lược seeding & reset DB theo `documentation-policy` |
+| `docs/engineering/database/database-schema-strategy.md` *(nếu cần sau khi nghiệm thu)* | Cập nhật | Đồng bộ tài liệu chiến lược seeding & reset DB theo `documentation-policy` |
 
 ---
 

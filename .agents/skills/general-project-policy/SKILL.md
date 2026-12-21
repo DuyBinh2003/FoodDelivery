@@ -9,8 +9,8 @@ description: >-
 Kỹ năng này tập hợp các quy định bắt buộc cho toàn bộ dự án. Khi thực hiện bất kỳ task nào, Agent **PHẢI** tuân thủ các điều kiện dưới đây:
 
 ## 1. Quy định với README.md
-- **Đọc trước khi làm**: Bắt buộc đọc file `README.md` ở thư mục gốc để nắm kiến trúc, tiến độ.
-- **Cập nhật nếu Out-of-Scope**: Nếu yêu cầu của User là một tính năng hoàn toàn mới chưa được thiết kế trong `README.md`, Agent BẮT BUỘC phải sửa đổi file `README.md` để ghi nhận sự thay đổi này trước khi implement code.
+- **Đọc trước khi làm**: Bắt buộc đọc file `README.md` ở thư mục gốc để biết cách chạy và đường dẫn vào tài liệu.
+- README gốc chỉ giữ giới thiệu, cách chạy nhanh và một liên kết tới docs. Kế hoạch và tiến độ dùng checklist chung theo AGENTS.md.
 
 ## 2. Quy chuẩn Code TypeScript (Strictness)
 - **Cấm sử dụng `any`**: Tuyệt đối không dùng `any` trong code để tránh lỗi `@typescript-eslint/no-explicit-any`.
@@ -23,7 +23,7 @@ Kỹ năng này tập hợp các quy định bắt buộc cho toàn bộ dự á
 
 ## 4. Quy chuẩn Viết Tài Liệu (Documentation)
 - **Tạo/Cập nhật Docs**: Khi hoàn thành một tính năng mới hoặc API mới, Agent phải cập nhật (hoặc tạo) file markdown tương ứng trong thư mục `docs/`.
-- **Cấu trúc phân cấp chuẩn**: Tuân thủ tuyệt đối cấu trúc phân cấp tại `docs/` (`architecture/`, `services/`, `business/`, `features/<actor>/`, `frontend/`).
+- Phân loại theo nghiệp vụ, kỹ thuật và vận hành trong `docs/business/`, `docs/engineering/` và `docs/operations/`. Cập nhật bài đang có trước khi tạo mới.
 - **Templates & Checklist**: Bắt buộc đọc và tuân thủ `.agents/skills/documentation-policy/SKILL.md` để áp dụng đúng template chuẩn, bảng API, schema database và đồng bộ các file `README.md` mục lục.
 
 ## 5. Quy Chuẩn Không Sử Dụng Fallback Ngầm (No Hidden Fallbacks Policy)

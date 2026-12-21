@@ -30,11 +30,11 @@
 
 | File / Component | Hiện trạng | Hành động cần thực hiện |
 | :--- | :--- | :--- |
-| [`backend/apps/payment-service/src/modules/wallet`](file:///d:/code/FoodDelivery/backend/apps/payment-service) | Đã có API `/wallets/:id` và `/wallets/topup`. | Bổ sung API `POST /wallets/withdraw` và bảng `t_withdrawal_request`. |
-| [`backend/apps/payment-service/src/modules/ledger`](file:///d:/code/FoodDelivery/backend/apps/payment-service) | Có các reference type `ORDER_SETTLEMENT`, `COD_DEDUCTION`. | Thêm reference type `WITHDRAWAL_HOLD` và `WITHDRAWAL_SETTLEMENT`. |
-| [`frontend/src/features/partner`](file:///d:/code/FoodDelivery/frontend/src/features/partner) | Tab doanh thu chỉ hiển thị con số tĩnh. | Bổ sung Modal rút tiền, form nhập số tài khoản ngân hàng và lịch sử lệnh rút. |
-| [`frontend/src/features/driver`](file:///d:/code/FoodDelivery/frontend/src/features/driver) | Tab ví chỉ hiển thị số dư khả dụng. | Bổ sung nút "Rút tiền về ngân hàng", xác thực OTP và danh sách giao dịch rút. |
-| [`frontend/src/features/admin`](file:///d:/code/FoodDelivery/frontend/src/features/admin) | Chưa có trang quản lý Payout. | Xây dựng màn hình `/admin/payouts` duyệt lệnh rút tiền đối tác. |
+| [`backend/apps/payment-service/src/modules/wallet`](../../../backend/apps/payment-service) | Đã có API `/wallets/:id` và `/wallets/topup`. | Bổ sung API `POST /wallets/withdraw` và bảng `t_withdrawal_request`. |
+| [`backend/apps/payment-service/src/modules/ledger`](../../../backend/apps/payment-service) | Có các reference type `ORDER_SETTLEMENT`, `COD_DEDUCTION`. | Thêm reference type `WITHDRAWAL_HOLD` và `WITHDRAWAL_SETTLEMENT`. |
+| [Giao diện rút tiền](../../../frontend/src/features/payment/components/WithdrawModal.tsx) | Tab doanh thu chỉ hiển thị con số tĩnh. | Bổ sung Modal rút tiền, form nhập số tài khoản ngân hàng và lịch sử lệnh rút. |
+| [`frontend/src/features/driver`](../../../frontend/src/features/driver) | Tab ví chỉ hiển thị số dư khả dụng. | Bổ sung nút "Rút tiền về ngân hàng", xác thực OTP và danh sách giao dịch rút. |
+| [`frontend/src/features/admin`](../../../frontend/src/features/admin) | Chưa có trang quản lý Payout. | Xây dựng màn hình `/admin/payouts` duyệt lệnh rút tiền đối tác. |
 
 ---
 

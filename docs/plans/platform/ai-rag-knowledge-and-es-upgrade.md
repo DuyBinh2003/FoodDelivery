@@ -11,8 +11,8 @@
 Qua kiểm tra thực tế luồng RAG trên `fd_ai_python`, PostgreSQL (`schema_ai.m_knowledge_chunks`) và Elasticsearch:
 
 1. **Câu hỏi về dự án bị phân loại thành `GENERAL_CHITCHAT`:**
-   - [intent_classifier.py](file:///d:/code/FoodDelivery/ai-python/app/graph/nodes/intent_classifier.py) chưa có intent cho câu hỏi về thông tin dự án / hệ thống FoodDelivery.
-   - Khi rơi vào `GENERAL_CHITCHAT`, [retriever.py](file:///d:/code/FoodDelivery/ai-python/app/graph/nodes/retriever.py) bỏ qua bước retrieve (`docs_count=0`), khiến model phải trả lời *"chưa được cung cấp / chưa có đủ dữ liệu"*.
+   - [intent_classifier.py](../../../ai-python/app/graph/nodes/intent_classifier.py) chưa có intent cho câu hỏi về thông tin dự án / hệ thống FoodDelivery.
+   - Khi rơi vào `GENERAL_CHITCHAT`, [retriever.py](../../../ai-python/app/graph/nodes/retriever.py) bỏ qua bước retrieve (`docs_count=0`), khiến model phải trả lời *"chưa được cung cấp / chưa có đủ dữ liệu"*.
 2. **Knowledge Base quá mỏng (`4 chunks`):**
    - `ai-python/knowledge-base/` mới chỉ có 4 file FAQ/Policy ngắn, chưa có tài liệu tổng quan dự án, kiến trúc 8 microservices, vai trò các cổng (Customer, Driver, Partner, Admin) và hướng dẫn sử dụng.
 3. **Ngưỡng `RAG_SIMILARITY_THRESHOLD=0.75` quá khắt khe:**
@@ -28,7 +28,7 @@ Qua kiểm tra thực tế luồng RAG trên `fd_ai_python`, PostgreSQL (`schema
 ### 2.1. Làm Giàu Knowledge Base (`ai-python/knowledge-base/`)
 - Tạo thêm tài liệu trong `ai-python/knowledge-base/faq/` (hoặc `system/`):
   - `project-overview.md`: Giới thiệu tổng quan nền tảng **FoodDelivery**, 4 nhóm người dùng (Customer, Merchant/Partner, Driver, Admin), kiến trúc 8 microservices (User, Admin, Restaurant, Order, Delivery, Search, Payment, AI Chat), công nghệ lõi (NestJS, Next.js, PostgreSQL + pgvector, Redis, Elasticsearch, AWS LocalStack SNS/SQS/S3, FastAPI + LangGraph + Gemini) và các tính năng nổi bật (Sổ cái kép, Voucher đa tầng, Định vị GPS realtime, CRAG AI Chatbox).
-- Cập nhật [embedder.py](file:///d:/code/FoodDelivery/ai-python/app/knowledge/embedder.py) hỗ trợ `source_type` chuẩn (`SYSTEM` / `FAQ` / `POLICY`) theo thư mục và chạy re-embed vào `schema_ai.m_knowledge_chunks`.
+- Cập nhật [embedder.py](../../../ai-python/app/knowledge/embedder.py) hỗ trợ `source_type` chuẩn (`SYSTEM` / `FAQ` / `POLICY`) theo thư mục và chạy re-embed vào `schema_ai.m_knowledge_chunks`.
 
 ### 2.2. Nâng Cấp Intent & Retriever Flow (`ai-python/app/graph/`)
 - **`ai-python/app/graph/nodes/intent_classifier.py`**:

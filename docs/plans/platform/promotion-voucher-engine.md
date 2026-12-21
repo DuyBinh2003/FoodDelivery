@@ -5,7 +5,7 @@
 > **Tác giả:** `@planner` (Điều phối bởi `@orchestrator`)  
 > **Nhánh phát triển:** `feature/issue-75-promotion-voucher-engine`  
 > **GitHub Issue:** [#75](https://github.com/DuyBinh2003/FoodDelivery/issues/75)  
-> **Tài liệu tham chiếu:** `docs/services/order-service.md`, `docs/services/payment-service.md`, `docs/business/business-roadmap.md`
+> **Tài liệu tham chiếu:** `docs/engineering/services/order-service.md`, `docs/engineering/services/payment-service.md`, `docs/plans/business-roadmap.md`
 
 ---
 

@@ -704,10 +704,10 @@ RAG_MAX_REWRITE_ATTEMPTS=2
 
 #### A. Vị trí cấu hình Model
 1. **File môi trường**:
-   - `ai-python/.env` (tạo từ [ai-python/.env.example](file:///d:/code/FoodDelivery/ai-python/.env.example))
-   - Root [.env.example](file:///d:/code/FoodDelivery/.env.example) (cho Docker Compose)
+   - `ai-python/.env` (tạo từ [ai-python/.env.example](../../../ai-python/.env.example))
+   - Root [.env.example](../../../.env.example) (cho Docker Compose)
 2. **File khởi tạo Model trong mã nguồn**:
-   - [ai-python/app/models/llm_factory.py](file:///d:/code/FoodDelivery/ai-python/app/models/llm_factory.py)
+   - [ai-python/app/models/llm_factory.py](../../../ai-python/app/models/llm_factory.py)
      - `get_fast()`: Sử dụng `GEMINI_MODEL_FAST` (mặc định: `gemini-1.5-flash`, temperature = 0) để phân loại Intent, chấm điểm relevance và rewrite query.
      - `get_quality()`: Sử dụng `GEMINI_MODEL_QUALITY` (mặc định: `gemini-1.5-pro`, temperature = 0.3) để sinh câu trả lời giàu ngữ cảnh.
      - `get_fallback()`: Tự động fallback sang `gpt-4o` qua `OPENAI_API_KEY` nếu Gemini gặp sự cố mạng hoặc quota limit.
@@ -849,10 +849,10 @@ docker compose up -d ai-python ai-service
 
 Sau khi plan duyệt và triển khai xong:
 
-- [ ] `docs/services/ai-service.md` — Tạo mới (NestJS Orchestrator spec)
-- [ ] `docs/services/README.md` — Thêm `ai-service` (:3008)
-- [ ] `docs/architecture/system-architecture.md` — Thêm `ai-service` + `ai-python` vào sơ đồ
-- [ ] `docs/features/customer/ai-chatbox.md` — Tạo mới (Feature flow spec)
-- [ ] `docs/architecture/README.md` — Thêm link tài liệu AI/RAG architecture
+- [ ] `docs/engineering/services/ai-service.md` — Tạo mới (NestJS Orchestrator spec)
+- [ ] `docs/engineering/services/README.md` — Thêm `ai-service` (:3008)
+- [ ] `docs/engineering/architecture/system-architecture.md` — Thêm `ai-service` + `ai-python` vào sơ đồ
+- [ ] `docs/business/ai-assistant/README.md` — Tạo mới (Feature flow spec)
+- [ ] `docs/engineering/architecture/README.md` — Thêm link tài liệu AI/RAG architecture
 - [ ] `README.md` (root) — Thêm vào sơ đồ ASCII, tech stack (LangGraph, Gemini), lịch sử triển khai
 - [x] `docs/plans/README.md` — Cập nhật trạng thái `[COMPLETED]`

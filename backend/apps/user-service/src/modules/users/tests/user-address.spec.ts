@@ -1,8 +1,8 @@
 /**
  * @file user-address.spec.ts
  * @description Kiểm thử nghiệp vụ quản lý Sổ địa chỉ (Address Book) cho người dùng
- * @trace docs/services/user-service.md # /users/addresses
- * @trace docs/business/business-roadmap.md # Issue C3: Quản lý Địa chỉ (Address Book)
+ * @trace docs/engineering/services/user-service.md # /users/addresses
+ * @trace docs/engineering/flows/customer/address-book.md
  * @plan address_book_and_driver_distance_plan.md # 4.1 Automated Unit Tests
  */
 

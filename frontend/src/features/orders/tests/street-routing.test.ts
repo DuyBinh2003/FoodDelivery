@@ -3,7 +3,7 @@
  * @description Unit tests for OSRM street routing, step maneuvers translation, waypoint interpolation and graceful fallback.
  * @traceability
  * - Plan: docs/plans/driver/street-routing-turn-by-turn-map.md
- * - Features: docs/features/driver/realtime-gps-tracking.md
+ * - Features: docs/engineering/flows/driver/realtime-gps-tracking.md
  * - Target: frontend/src/features/orders/utils/geo-map.utils.ts & frontend/src/app/api/routing/route.ts
  */
 

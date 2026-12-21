@@ -1,8 +1,8 @@
 /**
  * @file order-milestones.spec.ts
  * @description Kiểm thử việc ghi nhận và truy xuất mốc thời gian (Milestones) theo từng Actor (User Role) cho đơn hàng
- * @trace docs/services/order-service.md # /orders/driver/trips, /orders/:id, /orders/restaurant/:id
- * @trace docs/architecture/async-order-processing-flow.md # Milestones lifecycle & Redis-PostgreSQL persistence
+ * @trace docs/engineering/services/order-service.md # /orders/driver/trips, /orders/:id, /orders/restaurant/:id
+ * @trace docs/engineering/architecture/async-order-processing-flow.md # Milestones lifecycle & Redis-PostgreSQL persistence
  * @plan role_based_order_milestones_plan.md # Verification Plan
  */
 

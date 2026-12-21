@@ -32,9 +32,9 @@
 
 | File / Component | Hiện trạng | Hành động cần thực hiện |
 | :--- | :--- | :--- |
-| [`backend/apps/search-service`](file:///d:/code/FoodDelivery/backend/apps/search-service) | Chưa đồng bộ hoàn chỉnh các sự kiện thay đổi tồn kho và trạng thái món thời gian thực từ `restaurant-service`. | Xây dựng Kafka/RabbitMQ consumer lắng nghe `MenuEvents` để cập nhật Elasticsearch Index. |
-| [`backend/libs/common/src`](file:///d:/code/FoodDelivery/backend/libs/common) | Thiếu interceptor/decorator quản lý Circuit Breaker phân tán. | Xây dựng `CircuitBreakerModule` tích hợp thư viện `opossum` hoặc in-house state machine. |
-| [`gateway/nginx.conf`](file:///d:/code/FoodDelivery/gateway) | Chưa cấu hình timeout chặt chẽ và trang lỗi fallback khi upstream service bị nghẽn. | Cấu hình proxy timeouts và custom 502/504 fallback handling. |
+| [`backend/apps/search-service`](../../../backend/apps/search-service) | Chưa đồng bộ hoàn chỉnh các sự kiện thay đổi tồn kho và trạng thái món thời gian thực từ `restaurant-service`. | Xây dựng Kafka/RabbitMQ consumer lắng nghe `MenuEvents` để cập nhật Elasticsearch Index. |
+| [`backend/libs/common/src`](../../../backend/libs/common) | Thiếu interceptor/decorator quản lý Circuit Breaker phân tán. | Xây dựng `CircuitBreakerModule` tích hợp thư viện `opossum` hoặc in-house state machine. |
+| [`gateway/nginx.conf`](../../../gateway) | Chưa cấu hình timeout chặt chẽ và trang lỗi fallback khi upstream service bị nghẽn. | Cấu hình proxy timeouts và custom 502/504 fallback handling. |
 
 ---
 

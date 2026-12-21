@@ -36,9 +36,9 @@
 
 | File / Component | Hiện trạng | Hành động cần thực hiện |
 | :--- | :--- | :--- |
-| [`backend/apps/order-service/src/modules/order`](file:///d:/code/FoodDelivery/backend/apps/order-service) | Tính phí ship cố định theo số km đơn giản, chưa có cơ chế giữ giá giỏ hàng. | Tích hợp `PriceLockTicketService` và cơ chế xác thực vé khóa giá khi đặt đơn. |
-| [`backend/libs/common/src`](file:///d:/code/FoodDelivery/backend/libs/common) | Chưa có Rules Engine cho biểu phí và phụ phí động. | Xây dựng `PricingPipelineModule` với các Strategy độc lập (`WeatherRule`, `DemandRule`, `NightRule`). |
-| [`frontend/src/features/checkout`](file:///d:/code/FoodDelivery/frontend) | Chưa xử lý thông báo khi vé giữ giá hết hạn hoặc giá bị biến động. | Thêm đếm ngược thời gian giữ giá 5:00 và popup xác nhận nếu phí ship thay đổi sau khi hết hạn. |
+| [`backend/apps/order-service/src/modules/order`](../../../backend/apps/order-service) | Tính phí ship cố định theo số km đơn giản, chưa có cơ chế giữ giá giỏ hàng. | Tích hợp `PriceLockTicketService` và cơ chế xác thực vé khóa giá khi đặt đơn. |
+| [`backend/libs/common/src`](../../../backend/libs/common) | Chưa có Rules Engine cho biểu phí và phụ phí động. | Xây dựng `PricingPipelineModule` với các Strategy độc lập (`WeatherRule`, `DemandRule`, `NightRule`). |
+| [`frontend/src/features/checkout`](../../../frontend) | Chưa xử lý thông báo khi vé giữ giá hết hạn hoặc giá bị biến động. | Thêm đếm ngược thời gian giữ giá 5:00 và popup xác nhận nếu phí ship thay đổi sau khi hết hạn. |
 
 ---
 

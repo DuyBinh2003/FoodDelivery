@@ -8,7 +8,7 @@
 
 ### 1.1. Hiện Trạng & Vấn Đề (Problem Statement)
 1. **Trải nghiệm đính kèm ảnh đánh giá chưa tối ưu**:
-   - Hiện tại, hộp thoại đánh giá đơn hàng ([`OrderReviewModal.tsx`](file:///d:/code/FoodDelivery/frontend/src/features/orders/components/OrderReviewModal.tsx)) chỉ hỗ trợ nhập thủ công đường link URL ảnh (`Add Images (URLs)` qua ô input text).
+   - Hiện tại, hộp thoại đánh giá đơn hàng ([`OrderReviewModal.tsx`](../../../frontend/src/features/orders/components/OrderReviewModal.tsx)) chỉ hỗ trợ nhập thủ công đường link URL ảnh (`Add Images (URLs)` qua ô input text).
    - Người dùng không thể trực tiếp chọn tệp ảnh từ máy tính hoặc kéo thả (Drag & Drop) để tải ảnh chụp món ăn thực tế.
 2. **Chưa lưu trữ ảnh review vào LocalStack S3**:
    - Mặc dù hệ thống đã có `S3StorageModule` và dịch vụ S3 trên LocalStack (`food-delivery-assets`), `order-service` chưa cung cấp endpoint upload tài nguyên media để lưu trữ ảnh review độc lập theo chuẩn Microservices.
@@ -41,12 +41,12 @@
 
 | Thành phần / File | Trạng thái hiện tại | Hành động can thiệp |
 | :--- | :--- | :--- |
-| [`backend/apps/order-service/src/modules/orders/orders.module.ts`](file:///d:/code/FoodDelivery/backend/apps/order-service/src/modules/orders/orders.module.ts) | Chưa import `StorageModule`. | Import `StorageModule` từ `@/common/storage/storage.module.js`. |
-| [`backend/apps/order-service/src/modules/orders/orders.controller.ts`](file:///d:/code/FoodDelivery/backend/apps/order-service/src/modules/orders/orders.controller.ts) | Chưa có endpoint upload ảnh. | Bổ sung `POST /upload` với `FileInterceptor` và gọi `S3StorageService.uploadFile` vào folder `reviews`. |
-| [`backend/apps/order-service/src/modules/orders/tests/order-media-upload.spec.ts`](file:///d:/code/FoodDelivery/backend/apps/order-service/src/modules/orders/tests/order-media-upload.spec.ts) | Chưa có file test cho upload endpoint. | Tạo mới unit test Vitest 3 nhánh (Happy, Edge, Error) có Traceability Header. |
-| [`frontend/src/features/orders/api/order-api.ts`](file:///d:/code/FoodDelivery/frontend/src/features/orders/api/order-api.ts) | Chưa có API upload ảnh review. | Thêm hàm `uploadOrderReviewImage(file: File)`. |
-| [`frontend/src/features/orders/components/OrderReviewModal.tsx`](file:///d:/code/FoodDelivery/frontend/src/features/orders/components/OrderReviewModal.tsx) | Dùng ô input text nhập URL; không gọi `toast` khi hoàn tất review. | Thay thế bằng Drag & Drop upload S3, quản lý trạng thái tải ảnh, tích hợp `react-hot-toast`. |
-| [`frontend/src/features/orders/tests/OrderReviewModal.spec.tsx`](file:///d:/code/FoodDelivery/frontend/src/features/orders/tests/OrderReviewModal.spec.tsx) | Chưa có test cho modal review và toast. | Viết unit test Vitest kiểm thử tương tác upload ảnh, xóa ảnh và render toast. |
+| [`backend/apps/order-service/src/modules/orders/orders.module.ts`](../../../backend/apps/order-service/src/modules/orders/orders.module.ts) | Chưa import `StorageModule`. | Import `StorageModule` từ `@/common/storage/storage.module.js`. |
+| [`backend/apps/order-service/src/modules/orders/orders.controller.ts`](../../../backend/apps/order-service/src/modules/orders/orders.controller.ts) | Chưa có endpoint upload ảnh. | Bổ sung `POST /upload` với `FileInterceptor` và gọi `S3StorageService.uploadFile` vào folder `reviews`. |
+| [`backend/apps/order-service/src/modules/orders/tests/order-media-upload.spec.ts`](../../../backend/apps/order-service/src/modules/orders/tests/order-media-upload.spec.ts) | Chưa có file test cho upload endpoint. | Tạo mới unit test Vitest 3 nhánh (Happy, Edge, Error) có Traceability Header. |
+| [`frontend/src/features/orders/api/order-api.ts`](../../../frontend/src/features/orders/api/order-api.ts) | Chưa có API upload ảnh review. | Thêm hàm `uploadOrderReviewImage(file: File)`. |
+| [`frontend/src/features/orders/components/OrderReviewModal.tsx`](../../../frontend/src/features/orders/components/OrderReviewModal.tsx) | Dùng ô input text nhập URL; không gọi `toast` khi hoàn tất review. | Thay thế bằng Drag & Drop upload S3, quản lý trạng thái tải ảnh, tích hợp `react-hot-toast`. |
+| [Test đánh giá đơn hiện có](../../../frontend/src/features/orders/tests/order-review.test.ts) | Chưa có test cho modal review và toast. | Viết unit test Vitest kiểm thử tương tác upload ảnh, xóa ảnh và render toast. |
 
 ---
 

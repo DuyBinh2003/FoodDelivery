@@ -5,14 +5,14 @@
 > **Tác giả:** `@orchestrator`  
 > **Nhánh phát triển:** `feature/issue-87-smart-food-search-engine`  
 > **GitHub Issue:** [#87](https://github.com/DuyBinh2003/FoodDelivery/issues/87)  
-> **Tài liệu tham chiếu:** [`docs/services/search-service.md`](file:///d:/code/FoodDelivery/docs/services/search-service.md), [`docs/architecture/elasticsearch.md`](file:///d:/code/FoodDelivery/docs/architecture/elasticsearch.md), [`docs/plans/README.md`](file:///d:/code/FoodDelivery/docs/plans/README.md)
+> **Tài liệu tham chiếu:** [`docs/engineering/services/search-service.md`](../../engineering/services/search-service.md), [`docs/engineering/architecture/elasticsearch.md`](../../engineering/architecture/elasticsearch.md), [`docs/plans/README.md`](../README.md)
 
 ---
 
 ## 1. 🎯 Bối Cảnh & Mục Tiêu Nghiệp Vụ (Context & Objectives)
 
 ### 1.1. Hiện trạng & Điểm nghẽn tại Search Service
-Hiện tại, [`search-service`](file:///d:/code/FoodDelivery/backend/apps/search-service/src/modules/search/repositories/elasticsearch.repository.ts) đang vận hành một phiên bản Elasticsearch cơ bản với các giới hạn nghiêm trọng:
+Hiện tại, [`search-service`](../../../backend/apps/search-service/src/modules/search/repositories/elasticsearch.repository.ts) đang vận hành một phiên bản Elasticsearch cơ bản với các giới hạn nghiêm trọng:
 1. **Thiếu Index Món ăn (Menu Items)**: Elasticsearch chỉ lưu thông tin nhà hàng (`restaurants`). Tìm kiếm món ăn (`/api/search/menu`) phải dùng cơ chế lai 2 bước: lấy danh sách `restaurant_id` từ Elasticsearch rồi gọi HTTP sang `restaurant-service` để query PostgreSQL. Nếu khách hàng tìm "Bún bò Huế" nhưng quán tên là "Quán Ăn Bà Ba", Elasticsearch hoàn toàn không tìm ra nhà hàng này.
 2. **Analyzer Chuẩn không hỗ trợ Tiếng Việt**: Dùng `standard` analyzer mặc định, không hỗ trợ tìm kiếm không dấu ("bun bo" -> "bún bò"), không hỗ trợ chuẩn hóa Telex hay từ đồng nghĩa ẩm thực.
 3. **Relevance Ranking Thô sơ**: Sắp xếp 100% dựa vào khoảng cách địa lý thẳng (`_geo_distance`). Một quán 1.0 sao cách 500m sẽ hiển thị trước một quán 4.9 sao nổi tiếng cách 600m.
@@ -291,20 +291,20 @@ flowchart TD
 | File | Vai trò / Hành động |
 | :--- | :--- |
 | **Backend** | |
-| [`backend/apps/search-service/src/modules/search/repositories/elasticsearch.repository.ts`](file:///d:/code/FoodDelivery/backend/apps/search-service/src/modules/search/repositories/elasticsearch.repository.ts) | Cập nhật mapping `restaurants`, thêm index `menu_items`, triển khai `function_score` query & completion suggester. |
-| [`backend/apps/search-service/src/modules/search/usecases/search-restaurants.usecase.ts`](file:///d:/code/FoodDelivery/backend/apps/search-service/src/modules/search/usecases/search-restaurants.usecase.ts) | Nhận các tham số mới (`sort_by`, `open_only`), chuyển tiếp `function_score`. |
-| [`backend/apps/search-service/src/modules/search/usecases/search-menu.usecase.ts`](file:///d:/code/FoodDelivery/backend/apps/search-service/src/modules/search/usecases/search-menu.usecase.ts) | Chuyển đổi từ query PostgreSQL 2-step sang trực tiếp index `menu_items` của Elasticsearch. |
-| [`backend/apps/search-service/src/modules/search/usecases/suggest-search.usecase.ts`](file:///d:/code/FoodDelivery/backend/apps/search-service/src/modules/search/usecases) | **Tạo mới**: Xử lý logic gợi ý từ khóa/món ăn theo thời gian thực. |
-| [`backend/apps/search-service/src/modules/search/search.controller.ts`](file:///d:/code/FoodDelivery/backend/apps/search-service/src/modules/search/search.controller.ts) | Thêm endpoint `GET /search/suggestions` và mở rộng query params. |
-| [`backend/apps/search-service/src/modules/search/tests/smart-search.spec.ts`](file:///d:/code/FoodDelivery/backend/apps/search-service/src/modules/search) | **Tạo mới**: Bộ Unit test 3 nhánh kiểm thử tính chính xác của Search DSL, Suggester và Ranking. |
+| [`backend/apps/search-service/src/modules/search/repositories/elasticsearch.repository.ts`](../../../backend/apps/search-service/src/modules/search/repositories/elasticsearch.repository.ts) | Cập nhật mapping `restaurants`, thêm index `menu_items`, triển khai `function_score` query & completion suggester. |
+| [`backend/apps/search-service/src/modules/search/usecases/search-restaurants.usecase.ts`](../../../backend/apps/search-service/src/modules/search/usecases/search-restaurants.usecase.ts) | Nhận các tham số mới (`sort_by`, `open_only`), chuyển tiếp `function_score`. |
+| [`backend/apps/search-service/src/modules/search/usecases/search-menu.usecase.ts`](../../../backend/apps/search-service/src/modules/search/usecases/search-menu.usecase.ts) | Chuyển đổi từ query PostgreSQL 2-step sang trực tiếp index `menu_items` của Elasticsearch. |
+| [`backend/apps/search-service/src/modules/search/usecases/suggest-search.usecase.ts`](../../../backend/apps/search-service/src/modules/search/usecases) | **Tạo mới**: Xử lý logic gợi ý từ khóa/món ăn theo thời gian thực. |
+| [`backend/apps/search-service/src/modules/search/search.controller.ts`](../../../backend/apps/search-service/src/modules/search/search.controller.ts) | Thêm endpoint `GET /search/suggestions` và mở rộng query params. |
+| [`backend/apps/search-service/src/modules/search/tests/smart-search.spec.ts`](../../../backend/apps/search-service/src/modules/search) | **Tạo mới**: Bộ Unit test 3 nhánh kiểm thử tính chính xác của Search DSL, Suggester và Ranking. |
 | **Frontend** | |
-| [`frontend/src/features/search/components/SearchBar.tsx`](file:///d:/code/FoodDelivery/frontend/src/features/search/components/SearchBar.tsx) | Nâng cấp thanh tìm kiếm: Loading spinner 2 tầng (`isDebouncing` + `isFetching`), Clear button, Autocomplete Dropdown Popover, Render khối Lịch sử tìm kiếm với nút xóa từng mục và xóa tất cả. |
-| [`frontend/src/features/search/hooks/use-search-history.ts`](file:///d:/code/FoodDelivery/frontend/src/features/search/hooks) | **Tạo mới**: Custom hook quản lý lịch sử tìm kiếm trong `localStorage` (`history`, `addHistory`, `removeHistory`, `clearHistory`, hydration safe). |
-| [`frontend/src/features/search/hooks/use-search.ts`](file:///d:/code/FoodDelivery/frontend/src/features/search/hooks/use-search.ts) | Bổ sung hook `useSearchSuggestions(query)` với AbortController và debounce pipeline. |
-| [`frontend/src/features/search/api/search-api.ts`](file:///d:/code/FoodDelivery/frontend/src/features/search/api/search-api.ts) | Thêm hàm `getSearchSuggestions(query, signal)`. |
-| [`frontend/src/features/search/types/index.ts`](file:///d:/code/FoodDelivery/frontend/src/features/search/types) | Bổ sung types: `SearchSuggestionResult`, `DishSuggestion`, `RestaurantSuggestion`. |
-| [`frontend/src/features/search/tests/search-bar-loading.test.ts`](file:///d:/code/FoodDelivery/frontend/src/features/search/tests) | **Tạo mới**: Unit test kiểm thử hành vi gõ phím, loading state và debounce pipeline. |
-| [`frontend/src/features/search/tests/search-history.test.ts`](file:///d:/code/FoodDelivery/frontend/src/features/search/tests) | **Tạo mới**: Unit test kiểm thử lưu lịch sử, deduplicate, xóa từng mục và xóa toàn bộ. |
+| [`frontend/src/features/search/components/SearchBar.tsx`](../../../frontend/src/features/search/components/SearchBar.tsx) | Nâng cấp thanh tìm kiếm: Loading spinner 2 tầng (`isDebouncing` + `isFetching`), Clear button, Autocomplete Dropdown Popover, Render khối Lịch sử tìm kiếm với nút xóa từng mục và xóa tất cả. |
+| [`frontend/src/features/search/hooks/use-search-history.ts`](../../../frontend/src/features/search/hooks) | **Tạo mới**: Custom hook quản lý lịch sử tìm kiếm trong `localStorage` (`history`, `addHistory`, `removeHistory`, `clearHistory`, hydration safe). |
+| [`frontend/src/features/search/hooks/use-search.ts`](../../../frontend/src/features/search/hooks/use-search.ts) | Bổ sung hook `useSearchSuggestions(query)` với AbortController và debounce pipeline. |
+| [`frontend/src/features/search/api/search-api.ts`](../../../frontend/src/features/search/api/search-api.ts) | Thêm hàm `getSearchSuggestions(query, signal)`. |
+| [`frontend/src/features/search/types/index.ts`](../../../frontend/src/features/search/types) | Bổ sung types: `SearchSuggestionResult`, `DishSuggestion`, `RestaurantSuggestion`. |
+| [`frontend/src/features/search/tests/search-bar-loading.test.ts`](../../../frontend/src/features/search/tests) | **Tạo mới**: Unit test kiểm thử hành vi gõ phím, loading state và debounce pipeline. |
+| [`frontend/src/features/search/tests/search-history.test.ts`](../../../frontend/src/features/search/tests) | **Tạo mới**: Unit test kiểm thử lưu lịch sử, deduplicate, xóa từng mục và xóa toàn bộ. |
 
 ---
 

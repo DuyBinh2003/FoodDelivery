@@ -146,7 +146,7 @@ gateway/
 - `docker-compose.local-gateway.yml`: mount `gateway/nginx.local.conf` + `snippets/` + `conf.d/` ở cổng **`8080:8080`** cho Hybrid Dev.
 - `.vscode/tasks.json`: đồng bộ `Dev: Gateway Up` dùng cổng `:8080` và hướng dẫn mở trình duyệt tại `http://localhost:8080`.
 - `.github/workflows/ci-frontend.yml`: đồng bộ env CI build (`4001..5001`, `/api`).
-- Cập nhật tài liệu chính thức: `docs/architecture/system-architecture.md`, `docs/architecture/frontend-backend-connection.md`, `docs/frontend/frontend-ui.md`, và thêm hướng dẫn **"Quy trình mở rộng Microservice mới (3 bước)"**.
+- Cập nhật tài liệu chính thức: `docs/engineering/architecture/system-architecture.md`, `docs/engineering/architecture/frontend-backend-connection.md`, `docs/engineering/frontend/frontend-ui.md`, và thêm hướng dẫn **"Quy trình mở rộng Microservice mới (3 bước)"**.
 
 ---
 

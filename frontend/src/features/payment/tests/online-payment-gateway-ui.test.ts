@@ -3,7 +3,7 @@
  * @description Unit tests for Online Payment Gateway (VNPay & MoMo) UI/UX data handling, validation, and return logic
  * @traceability
  *   - Plan: docs/plans/platform/payment-gateway-webhook.md
- *   - Doc: docs/services/payment-service.md
+ *   - Doc: docs/engineering/services/payment-service.md
  *   - Scenarios: Happy Path, Edge Cases, Error / Rejection Flow
  */
 

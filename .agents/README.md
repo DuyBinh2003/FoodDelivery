@@ -54,7 +54,7 @@ Thư mục này chứa toàn bộ cấu hình tùy chỉnh cho **Antigravity AI 
 | Agent | Vai trò |
 |-------|---------|
 | `orchestrator.md` | Điều phối toàn bộ pipeline, quản lý auto-healing loop (max 3 vòng) |
-| `planner.md` | Lập `docs/plans/<category>/<task>.md`, phân tích codebase & docs |
+| `planner.md` | Tra cứu nghiệp vụ và chuẩn bị checklist chung trên issue để duyệt |
 | `coder.md` | Triển khai code theo Plan, tuân thủ TypeScript strict |
 | `tester.md` | Viết Vitest 3 nhánh + chạy 4 bước Local CI Gate |
 | `reviewer.md` | Audit độc lập: memory leak, race condition, N+1 query, vi phạm quy chuẩn |

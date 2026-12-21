@@ -5,7 +5,7 @@
 > **Tác giả:** `@planner` (Điều phối bởi `@orchestrator`)  
 > **Nhánh phát triển:** `feature/issue-77-payment-gateway-webhook`  
 > **GitHub Issue:** [#77](https://github.com/DuyBinh2003/FoodDelivery/issues/77)  
-> **Tài liệu tham chiếu:** `docs/services/payment-service.md`, `docs/services/order-service.md`, `docs/architecture/fintech-ledger-accounting.md`
+> **Tài liệu tham chiếu:** `docs/engineering/services/payment-service.md`, `docs/engineering/services/order-service.md`
 
 ---
 

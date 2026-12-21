@@ -1,7 +1,7 @@
 /**
  * @file menu-pagination-and-dish-projection.spec.ts
  * @description Kiểm thử 3 nhánh cho ES Collapse Pagination, Rich Dish Projection, Category/Tag Filter & Circuit Breaker trên /search/menu/paginated
- * @trace docs/features/customer/menu-search.md
+ * @trace docs/engineering/services/search-service.md
  * @plan docs/plans/customer/homepage-menu-lazyload-and-dish-fix.md # Verification Plan
  */
 

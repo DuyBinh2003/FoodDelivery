@@ -31,10 +31,10 @@
 
 | File / Component | Hiện trạng | Hành động cần thực hiện |
 | :--- | :--- | :--- |
-| [`backend/apps/restaurant-service/src/modules/restaurant`](file:///d:/code/FoodDelivery/backend/apps/restaurant-service) | Bảng `m_restaurant` chỉ có `is_active`. | Tạo bảng `m_restaurant_operating_hour` và Service kiểm tra trạng thái mở cửa theo thời gian thực. |
-| [`backend/apps/order-service/src/modules/order`](file:///d:/code/FoodDelivery/backend/apps/order-service) | Chỉ kiểm tra `restaurant.is_active`. | Bổ sung validator kiểm tra quán có đang trong khung giờ mở cửa trước khi cho phép tạo đơn. |
-| [`frontend/src/features/partner`](file:///d:/code/FoodDelivery/frontend/src/features/partner) | Chỉ có nút gạt bật/tắt quán thủ công. | Bổ sung giao diện cài đặt lịch mở cửa hàng tuần (`OperatingHoursSettings`). |
-| [`frontend/src/features/restaurant`](file:///d:/code/FoodDelivery/frontend/src/features/restaurant) | Trang menu cho phép đặt món bất kể giờ giấc. | Hiển thị Banner "Quán hiện đang đóng cửa" và disable nút thêm món. |
+| [`backend/apps/restaurant-service/src/modules/restaurant`](../../../backend/apps/restaurant-service) | Bảng `m_restaurant` chỉ có `is_active`. | Tạo bảng `m_restaurant_operating_hour` và Service kiểm tra trạng thái mở cửa theo thời gian thực. |
+| [`backend/apps/order-service/src/modules/order`](../../../backend/apps/order-service) | Chỉ kiểm tra `restaurant.is_active`. | Bổ sung validator kiểm tra quán có đang trong khung giờ mở cửa trước khi cho phép tạo đơn. |
+| [Giao diện đối tác](../../../frontend/src/features/restaurant/components/partner/operating-hours-dialog.tsx) | Chỉ có nút gạt bật/tắt quán thủ công. | Bổ sung giao diện cài đặt lịch mở cửa hàng tuần (`OperatingHoursSettings`). |
+| [`frontend/src/features/restaurant`](../../../frontend/src/features/restaurant) | Trang menu cho phép đặt món bất kể giờ giấc. | Hiển thị Banner "Quán hiện đang đóng cửa" và disable nút thêm món. |
 
 ---
 

@@ -3,7 +3,7 @@
  * @description Unit tests for Order Service Loyalty Points Integration (Sử dụng điểm thưởng khi tạo đơn hàng)
  * @traceability
  *   - Plan: docs/plans/platform/loyalty-points-rewards-engine.md
- *   - Doc: docs/business/business-roadmap.md (Issue C6 - Epic 2)
+ *   - Doc: docs/engineering/services/user-service.md
  *   - Scenarios: Happy Path, Edge Cases, Error Flow
  *   - Use Cases: CreateOrderUseCase
  */

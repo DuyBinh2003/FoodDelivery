@@ -1,20 +1,17 @@
-## Description
-<!-- Vui lòng mô tả ngắn gọn về những thay đổi trong Pull Request này. -->
+## Thay đổi
 
-## Related Issue
-<!-- Nhập ID của issue liên quan (VD: Closes #1, Fixes #2) -->
-Closes #
+<!-- Mô tả kết quả, lý do và phần ngoài phạm vi. -->
 
-## Type of change
-<!-- Vui lòng đánh dấu [x] vào loại thay đổi phù hợp: -->
-- [ ] Bug fix (sửa lỗi)
-- [ ] New feature (thêm tính năng mới)
-- [ ] Breaking change (thay đổi cấu trúc/logic lớn có thể làm hỏng chức năng hiện tại)
-- [ ] Refactor (tối ưu hoá code, không làm thay đổi chức năng)
-- [ ] Documentation update (cập nhật tài liệu)
+## Issue liên quan
 
-## Checklist:
-- [ ] Code đã tuân thủ đúng các tiêu chuẩn (conventions) của dự án.
-- [ ] Đã tự review code của mình trước khi tạo PR.
-- [ ] Đã comment code rõ ràng ở những đoạn logic phức tạp.
-- [ ] Đã chạy Test cục bộ và không phát sinh lỗi mới.
+Refs #
+<!-- Điền số issue. Giữ mở nếu checklist còn việc. -->
+
+## Kiểm chứng
+
+- [ ] Đã tự review và đối chiếu phạm vi được duyệt.
+- [ ] Đã ghi kết quả kiểm tra, các bước chưa chạy và lý do.
+- [ ] Đã cập nhật tài liệu, liên kết và header test bị ảnh hưởng.
+- [ ] Đã bàn giao các mục hoàn tất và việc còn lại trong checklist chung.
+
+<!-- Nêu rõ rủi ro tương thích hoặc cách hoàn tác nếu có. -->

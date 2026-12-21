@@ -30,11 +30,11 @@
 
 | File / Component | Hiện trạng | Hành động cần thực hiện |
 | :--- | :--- | :--- |
-| [`backend/apps/order-service/src/modules/orders/orders.controller.ts`](file:///d:/code/FoodDelivery/backend/apps/order-service/src/modules/orders/orders.controller.ts) | Chưa có endpoint gửi review đơn hàng và xem review quán. | Khai báo `POST /orders/:orderId/review` và `GET /orders/restaurants/:restaurantId/reviews`. |
-| [`backend/apps/order-service/src/modules/orders/usecases/create-order-review.usecase.ts`](file:///d:/code/FoodDelivery/backend/apps/order-service/src/modules/orders/usecases/create-order-review.usecase.ts) | Có code cũ dùng `as any`, chưa tính điểm trung bình và chưa đồng bộ sang các service khác. | Tái cấu trúc chuẩn TypeScript không `any`, tính điểm trung bình quán và gọi sync rating. |
-| [`backend/apps/restaurant-service/src/modules/restaurants/restaurants.internal.controller.ts`](file:///d:/code/FoodDelivery/backend/apps/restaurant-service/src/modules/restaurants/restaurants.internal.controller.ts) | Chưa có endpoint cập nhật `rating`. | Bổ sung `PATCH /internal/restaurants/:id/rating`. |
-| [`backend/apps/search-service/src/modules/search/search.controller.ts`](file:///d:/code/FoodDelivery/backend/apps/search-service/src/modules/search/search.controller.ts) | Chỉ có `POST /search/sync` toàn sàn. | Bổ sung `PATCH /internal/search/restaurants/:id/rating` cập nhật điểm lẻ từng quán trong Elasticsearch. |
-| [`backend/apps/order-service/src/modules/orders/repositories/order.read.repository.ts`](file:///d:/code/FoodDelivery/backend/apps/order-service/src/modules/orders/repositories/order.read.repository.ts) | Chưa có query lấy review theo `restaurantId`. | Bổ sung query phân trang review của nhà hàng kèm thống kê sao. |
+| [`backend/apps/order-service/src/modules/orders/orders.controller.ts`](../../../backend/apps/order-service/src/modules/orders/orders.controller.ts) | Chưa có endpoint gửi review đơn hàng và xem review quán. | Khai báo `POST /orders/:orderId/review` và `GET /orders/restaurants/:restaurantId/reviews`. |
+| [`backend/apps/order-service/src/modules/orders/usecases/create-order-review.usecase.ts`](../../../backend/apps/order-service/src/modules/orders/usecases/create-order-review.usecase.ts) | Có code cũ dùng `as any`, chưa tính điểm trung bình và chưa đồng bộ sang các service khác. | Tái cấu trúc chuẩn TypeScript không `any`, tính điểm trung bình quán và gọi sync rating. |
+| [`backend/apps/restaurant-service/src/modules/restaurants/restaurants.internal.controller.ts`](../../../backend/apps/restaurant-service/src/modules/restaurants/restaurants.internal.controller.ts) | Chưa có endpoint cập nhật `rating`. | Bổ sung `PATCH /internal/restaurants/:id/rating`. |
+| [`backend/apps/search-service/src/modules/search/search.controller.ts`](../../../backend/apps/search-service/src/modules/search/search.controller.ts) | Chỉ có `POST /search/sync` toàn sàn. | Bổ sung `PATCH /internal/search/restaurants/:id/rating` cập nhật điểm lẻ từng quán trong Elasticsearch. |
+| [`backend/apps/order-service/src/modules/orders/repositories/order.read.repository.ts`](../../../backend/apps/order-service/src/modules/orders/repositories/order.read.repository.ts) | Chưa có query lấy review theo `restaurantId`. | Bổ sung query phân trang review của nhà hàng kèm thống kê sao. |
 
 ---
 
@@ -113,7 +113,7 @@ export class CreateOrderReviewDto {
 | `backend/apps/search-service/src/modules/search/repositories/elasticsearch.repository.ts` | `MODIFY` | Bổ sung hàm `updateRestaurantRating(id, rating)`. |
 | `backend/apps/order-service/src/modules/orders/tests/order-review-system.spec.ts` | `CREATE` | Vitest 3 nhánh kiểm thử hệ thống review. |
 | `docs/plans/README.md` | `MODIFY` | Cập nhật Master Query Matrix. |
-| `docs/services/order-service.md` | `MODIFY` | Bổ sung tài liệu REST API Reviews. |
+| `docs/engineering/services/order-service.md` | `MODIFY` | Bổ sung tài liệu REST API Reviews. |
 
 ---
 
@@ -142,4 +142,4 @@ export class CreateOrderReviewDto {
 1. **Linter**: `npm run lint` trên backend đạt **0 warnings, 0 errors**.
 2. **Type Check**: `npx tsc --noEmit` đạt **0 errors** (cấm mọi dạng `any`).
 3. **Unit Tests**: `npm test` đạt **100% pass**, file `order-review-system.spec.ts` pass toàn bộ các kịch bản HP, EC, EF.
-4. **Docs Sync**: Cập nhật đồng bộ `docs/services/order-service.md` và `docs/plans/README.md`.
+4. **Docs Sync**: Cập nhật đồng bộ `docs/engineering/services/order-service.md` và `docs/plans/README.md`.

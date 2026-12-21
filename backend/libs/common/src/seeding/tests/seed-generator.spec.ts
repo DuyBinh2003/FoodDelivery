@@ -1,7 +1,7 @@
 /**
  * @file seed-generator.spec.ts
  * @description Kiểm thử 3 nhánh cho Modular Seeder Engine (Master, Transactions, Ledger Double-Entry, Invariants)
- * @trace docs/architecture/database-schema-strategy.md
+ * @trace docs/engineering/database/database-schema-strategy.md
  * @plan docs/plans/platform/comprehensive-database-seeding-and-reset.md # Verification Plan
  */
 

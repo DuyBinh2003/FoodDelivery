@@ -31,10 +31,10 @@
 
 | File / Component | Hiện trạng | Hành động cần thực hiện |
 | :--- | :--- | :--- |
-| [`backend/apps/delivery-service/src/modules/delivery`](file:///d:/code/FoodDelivery/backend/apps/delivery-service) | Chỉ có API đổi status `DELIVERING` -> `COMPLETED`. | Bổ sung API `POST /delivery/orders/:id/proof`, validate upload ảnh S3 và lưu metadata. |
-| [`backend/libs/common/src/storage`](file:///d:/code/FoodDelivery/backend/libs/common/src/storage) | Có sẵn `S3StorageModule` và `S3StorageService`. | Tái sử dụng để upload ảnh bằng chứng giao hàng vào prefix `delivery-proofs/{orderId}/`. |
-| [`frontend/src/features/driver/components/DriverActiveTrip.tsx`](file:///d:/code/FoodDelivery/frontend/src/features/driver) | Nút "Hoàn tất" chỉ trigger PATCH status đơn giản. | Tích hợp Popup chụp ảnh / tải ảnh bằng camera điện thoại trước khi cho phép bấm hoàn tất. |
-| [`frontend/src/features/order/components/OrderTracker.tsx`](file:///d:/code/FoodDelivery/frontend/src/features/order) | Đơn completed chỉ hiển thị icon thành công. | Hiển thị thumbnail ảnh "Xem bằng chứng giao hàng" kèm lightbox xem phóng to. |
+| [`backend/apps/delivery-service/src/modules/delivery`](../../../backend/apps/delivery-service) | Chỉ có API đổi status `DELIVERING` -> `COMPLETED`. | Bổ sung API `POST /delivery/orders/:id/proof`, validate upload ảnh S3 và lưu metadata. |
+| [`backend/libs/common/src/storage`](../../../backend/libs/common/src/storage) | Có sẵn `S3StorageModule` và `S3StorageService`. | Tái sử dụng để upload ảnh bằng chứng giao hàng vào prefix `delivery-proofs/{orderId}/`. |
+| [`frontend/src/features/driver/components/DriverActiveTrip.tsx`](../../../frontend/src/features/driver) | Nút "Hoàn tất" chỉ trigger PATCH status đơn giản. | Tích hợp Popup chụp ảnh / tải ảnh bằng camera điện thoại trước khi cho phép bấm hoàn tất. |
+| [Theo dõi đơn](../../../frontend/src/features/orders/components/order-tracker/order-tracker.tsx) | Đơn completed chỉ hiển thị icon thành công. | Hiển thị thumbnail ảnh "Xem bằng chứng giao hàng" kèm lightbox xem phóng to. |
 
 ---
 

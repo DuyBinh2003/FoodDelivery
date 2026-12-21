@@ -1,7 +1,7 @@
 /**
  * @file restaurant-discovery-feed.spec.ts
  * @description Kiểm thử 3 nhánh cho API phân trang nhà hàng (/restaurants/paginated) và món ăn nổi bật (/restaurants/featured-dishes)
- * @trace docs/features/customer/restaurant-discovery.md
+ * @trace docs/engineering/flows/customer/homepage-revamp.md
  * @plan docs/plans/customer/homepage-menu-lazyload-and-dish-fix.md # Verification Plan
  */
 

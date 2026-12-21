@@ -1,7 +1,7 @@
 /**
  * @file http-exception.filter.spec.ts
  * @description Kiểm thử bộ lọc ngoại lệ toàn cục GlobalExceptionFilter
- * @trace docs/architecture/error-handling.md
+ * @trace docs/engineering/architecture/error-handling.md
  * @plan error_handling_implementation_plan.md # Verification Plan
  */
 

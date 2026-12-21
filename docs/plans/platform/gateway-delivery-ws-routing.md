@@ -7,7 +7,7 @@
 ## 1. 🎯 Tổng Quan & Mục Tiêu
 
 ### 1.1. Hiện trạng & Vấn đề
-- Hệ thống Microservices hiện đang vận hành 7 services độc lập. Tuy nhiên, trong cấu hình API Gateway ([`gateway/nginx.conf`](file:///d:/code/FoodDelivery/gateway/nginx.conf)):
+- Hệ thống Microservices hiện đang vận hành 7 services độc lập. Tuy nhiên, trong cấu hình API Gateway ([`gateway/nginx.conf`](../../../gateway/nginx.conf)):
   - Chưa khai báo `upstream delivery_service` (port 3005).
   - Chưa định tuyến các route nghiệp vụ giao nhận: `/delivery/`, `/dispatch/`, `/tracking/`.
   - Chưa cấu hình WebSocket Proxy (`Upgrade`, `Connection "Upgrade"`) cho Socket.io connection của Delivery Tracking.
@@ -27,9 +27,9 @@
 
 | File / Component | Hiện trạng | Hành động cần thực hiện |
 | :--- | :--- | :--- |
-| [`gateway/nginx.conf`](file:///d:/code/FoodDelivery/gateway/nginx.conf) | Đã có upstream cho 6 services, thiếu `delivery_service` và cấu hình WebSocket. | Khai báo upstream, thêm location `/delivery/`, `/dispatch/`, cấu hình WebSocket upgrade và `limit_req_zone`. |
-| [`docker-compose.yml`](file:///d:/code/FoodDelivery/docker-compose.yml) | `api-gateway` `depends_on` thiếu `delivery-service`. | Bổ sung `delivery-service` vào danh sách `depends_on` của `api-gateway`. |
-| [`backend/apps/delivery-service`](file:///d:/code/FoodDelivery/backend/apps/delivery-service) | TrackingGateway listen port 3005, prefix namespace `/delivery`. | Gateway proxy chuyển tiếp đúng namespace và header. |
+| [`gateway/nginx.conf`](../../../gateway/nginx.conf) | Đã có upstream cho 6 services, thiếu `delivery_service` và cấu hình WebSocket. | Khai báo upstream, thêm location `/delivery/`, `/dispatch/`, cấu hình WebSocket upgrade và `limit_req_zone`. |
+| [`docker-compose.yml`](../../../docker-compose.yml) | `api-gateway` `depends_on` thiếu `delivery-service`. | Bổ sung `delivery-service` vào danh sách `depends_on` của `api-gateway`. |
+| [`backend/apps/delivery-service`](../../../backend/apps/delivery-service) | TrackingGateway listen port 3005, prefix namespace `/delivery`. | Gateway proxy chuyển tiếp đúng namespace và header. |
 
 ---
 
@@ -91,7 +91,7 @@ location /socket.io/ {
 | `gateway/nginx.conf` | `MODIFY` | Khai báo upstream, rate limit zone, delivery locations và WebSocket upgrade. |
 | `docker-compose.yml` | `MODIFY` | Thêm dependency `delivery-service` cho `api-gateway`. |
 | `docs/plans/README.md` | `MODIFY` | Cập nhật Bảng tra cứu kế hoạch với Task #72. |
-| `docs/architecture/system-architecture.md` | `MODIFY` | Bổ sung sơ đồ cổng Gateway hoàn thiện cả 7 services. |
+| `docs/engineering/architecture/system-architecture.md` | `MODIFY` | Bổ sung sơ đồ cổng Gateway hoàn thiện cả 7 services. |
 
 ---
 

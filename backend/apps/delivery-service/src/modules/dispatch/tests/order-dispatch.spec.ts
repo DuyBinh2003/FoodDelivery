@@ -3,7 +3,7 @@
  * @description Unit tests for order routing and auto-dispatch engine with Redis Geospatial and 15s countdown
  * @traceability
  * - Plan: docs/plans/driver/driver-order-routing-dispatch.md
- * - Features: docs/features/driver/realtime-gps-tracking.md
+ * - Features: docs/engineering/flows/driver/realtime-gps-tracking.md
  * - Target: backend/apps/delivery-service/src/modules/dispatch/dispatch.service.ts
  */
 

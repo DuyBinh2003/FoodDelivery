@@ -31,10 +31,10 @@
 
 | File / Component | Hiện trạng | Hành động cần thực hiện |
 | :--- | :--- | :--- |
-| [`backend/libs/common/src/adapters`](file:///d:/code/FoodDelivery/backend/libs/common) | Đã có adapter cơ bản. | Xây dựng `RedisIoAdapter` sử dụng `@socket.io/redis-adapter` và Redis client chuyên dụng. |
-| [`gateway/nginx.conf`](file:///d:/code/FoodDelivery/gateway) | Chưa cấu hình `ip_hash` cho cụm WebSocket backend. | Thêm upstream block với `ip_hash` và cấu hình `proxy_set_header Upgrade $http_upgrade`. |
-| [`backend/libs/common/src/interceptors`](file:///d:/code/FoodDelivery/backend/libs/common) | Có GlobalExceptionFilter nhưng chưa có TraceId Interceptor. | Bổ sung `TracingInterceptor` tự động sinh hoặc forward header `x-trace-id` cho mọi request. |
-| [`frontend/src/shared/api/api-client.ts`](file:///d:/code/FoodDelivery/frontend/src/shared/api) | Chưa forward header trace id. | Tự động đọc và lưu vết `x-trace-id` trong mọi log lỗi để người dùng có thể gửi mã khiếu nại. |
+| [`backend/libs/common/src/adapters`](../../../backend/libs/common) | Đã có adapter cơ bản. | Xây dựng `RedisIoAdapter` sử dụng `@socket.io/redis-adapter` và Redis client chuyên dụng. |
+| [`gateway/nginx.conf`](../../../gateway) | Chưa cấu hình `ip_hash` cho cụm WebSocket backend. | Thêm upstream block với `ip_hash` và cấu hình `proxy_set_header Upgrade $http_upgrade`. |
+| [`backend/libs/common/src/interceptors`](../../../backend/libs/common) | Có GlobalExceptionFilter nhưng chưa có TraceId Interceptor. | Bổ sung `TracingInterceptor` tự động sinh hoặc forward header `x-trace-id` cho mọi request. |
+| [`frontend/src/lib/api-client.ts`](../../../frontend/src/lib/api-client.ts) | Chưa forward header trace id. | Tự động đọc và lưu vết `x-trace-id` trong mọi log lỗi để người dùng có thể gửi mã khiếu nại. |
 
 ---
 

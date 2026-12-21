@@ -35,9 +35,9 @@
 
 | File / Component | Hiện trạng | Hành động cần thực hiện |
 | :--- | :--- | :--- |
-| [`backend/libs/common/src/guards`](file:///d:/code/FoodDelivery/backend/libs/common) | Chưa có Guard/Interceptor xử lý `Idempotency-Key` chuẩn hóa. | Xây dựng `@UseIdempotency()` Guard + Interceptor tự động lưu và cache kết quả request. |
-| [`backend/apps/order-service/src/modules/order`](file:///d:/code/FoodDelivery/backend/apps/order-service) | Gọi trực tiếp `PaymentService` qua HTTP/Event không có cơ chế Outbox bền vững. | Tích hợp bảng `t_outbox` và module `TransactionalOutboxService`. |
-| [`backend/apps/payment-service/src/modules/payment`](file:///d:/code/FoodDelivery/backend/apps/payment-service) | Chưa có bộ lưu vết Idempotency kép cho webhook MoMo/VNPay. | Bổ sung bảng ghi nhận `t_payment_idempotency` kiểm tra chữ ký số và replay payload. |
+| [`backend/libs/common/src/guards`](../../../backend/libs/common) | Chưa có Guard/Interceptor xử lý `Idempotency-Key` chuẩn hóa. | Xây dựng `@UseIdempotency()` Guard + Interceptor tự động lưu và cache kết quả request. |
+| [`backend/apps/order-service/src/modules/order`](../../../backend/apps/order-service) | Gọi trực tiếp `PaymentService` qua HTTP/Event không có cơ chế Outbox bền vững. | Tích hợp bảng `t_outbox` và module `TransactionalOutboxService`. |
+| [`backend/apps/payment-service/src/modules/payment`](../../../backend/apps/payment-service) | Chưa có bộ lưu vết Idempotency kép cho webhook MoMo/VNPay. | Bổ sung bảng ghi nhận `t_payment_idempotency` kiểm tra chữ ký số và replay payload. |
 
 ---
 

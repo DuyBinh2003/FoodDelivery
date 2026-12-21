@@ -4,7 +4,7 @@
 > **Trạng thái:** `[COMPLETED]`  
 > **Tác giả:** `@planner` (Điều phối bởi `@orchestrator`)  
 > **Miền nghiệp vụ:** `customer`  
-> **Tài liệu tham chiếu:** `docs/plans/platform/loyalty-points-rewards-engine.md`, `docs/services/user-service.md`  
+> **Tài liệu tham chiếu:** `docs/plans/platform/loyalty-points-rewards-engine.md`, `docs/engineering/services/user-service.md`
 
 ---
 
@@ -21,7 +21,7 @@ Sau khi hoàn thành Backend Loyalty Engine tại `user-service` và `order-serv
    - Thẻ hiển thị hạng thành viên đẳng cấp (Đồng, Bạc, Vàng, Bạch Kim) kèm hệ số nhân điểm (1.0x - 2.0x).
    - Thanh tiến độ nâng hạng trực quan (Ví dụ: "Tích thêm 7.500 điểm để lên Hạng Vàng").
    - Bảng sao kê nhật ký giao dịch điểm thưởng (Tích điểm, Dùng điểm, Hoàn điểm, ngày giờ, số điểm biến động).
-3. **Điều hướng tiện lợi trên Header ([Navbar.tsx](file:///d:/code/FoodDelivery/frontend/src/components/layout/Navbar.tsx))**:
+3. **Điều hướng tiện lợi trên Header ([Navbar.tsx](../../../frontend/src/components/layout/Navbar.tsx))**:
    - Bổ sung mục "Điểm thưởng & Hạng thành viên" vào User Dropdown Menu với icon quà tặng / cúp vinh danh.
 
 ---

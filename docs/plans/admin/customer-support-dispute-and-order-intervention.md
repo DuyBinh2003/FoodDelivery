@@ -32,11 +32,11 @@
 
 | File / Component | Hiện trạng | Hành động cần thực hiện |
 | :--- | :--- | :--- |
-| [`backend/apps/admin-service/src/modules`](file:///d:/code/FoodDelivery/backend/apps/admin-service) | Chỉ có module `approvals` và `metrics`. | Tạo mới `DisputeModule` quản lý ticket sự cố và quyết định hoàn tiền. |
-| [`backend/apps/order-service/src/modules/order`](file:///d:/code/FoodDelivery/backend/apps/order-service) | Chưa hỗ trợ trigger hủy đơn cưỡng chế từ bên ngoài. | Mở internal endpoint `/internal/orders/:id/force-cancel` bảo vệ bằng secret key. |
-| [`backend/apps/payment-service/src/modules/ledger`](file:///d:/code/FoodDelivery/backend/apps/payment-service) | Đã có cơ chế Sổ cái kép. | Bổ sung giao dịch `CS_DISPUTE_REFUND` và `PENALTY_DEDUCTION`. |
-| [`frontend/src/features/admin`](file:///d:/code/FoodDelivery/frontend/src/features/admin) | Chưa có menu và trang CS. | Thêm route `/admin/disputes` và màn hình chi tiết ticket khiếu nại. |
-| [`frontend/src/features/order`](file:///d:/code/FoodDelivery/frontend/src/features/order) | Chưa có nút báo cáo sự cố. | Bổ sung nút `[Báo cáo sự cố / Khiếu nại]` trên màn hình chi tiết đơn. |
+| [`backend/apps/admin-service/src/modules`](../../../backend/apps/admin-service) | Chỉ có module `approvals` và `metrics`. | Tạo mới `DisputeModule` quản lý ticket sự cố và quyết định hoàn tiền. |
+| [`backend/apps/order-service/src/modules/order`](../../../backend/apps/order-service) | Chưa hỗ trợ trigger hủy đơn cưỡng chế từ bên ngoài. | Mở internal endpoint `/internal/orders/:id/force-cancel` bảo vệ bằng secret key. |
+| [`backend/apps/payment-service/src/modules/ledger`](../../../backend/apps/payment-service) | Đã có cơ chế Sổ cái kép. | Bổ sung giao dịch `CS_DISPUTE_REFUND` và `PENALTY_DEDUCTION`. |
+| [`frontend/src/features/admin`](../../../frontend/src/features/admin) | Chưa có menu và trang CS. | Thêm route `/admin/disputes` và màn hình chi tiết ticket khiếu nại. |
+| [`frontend/src/features/orders`](../../../frontend/src/features/orders) | Chưa có nút báo cáo sự cố. | Bổ sung nút `[Báo cáo sự cố / Khiếu nại]` trên màn hình chi tiết đơn. |
 
 ---
 

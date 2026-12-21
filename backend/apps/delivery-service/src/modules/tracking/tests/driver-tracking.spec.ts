@@ -2,7 +2,7 @@
  * @file driver-tracking.spec.ts
  * @description Kiểm thử toàn diện dịch vụ định vị GPS tài xế, tính toán cự ly lộ trình và phát sóng WebSocket
  * @trace docs/plans/driver/driver-tracking-realtime-gps.md
- * @trace docs/services/driver-service.md
+ * @trace docs/engineering/services/driver-service.md
  * @scenarios
  *   - 🟢 Happy Path: Cập nhật vị trí GPS, tính khoảng cách, ước tính thời gian giao hàng, phát sóng room WebSocket
  *   - 🟡 Edge Cases: Tọa độ trùng nhau, thiếu tọa độ điểm giao, không có vị trí trong cache

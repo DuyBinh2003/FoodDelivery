@@ -209,7 +209,7 @@ app.useGlobalFilters(new GlobalExceptionFilter());
   ```
 - **Xử lý ValidationPipe**: Tự động trích xuất mảng thông điệp lỗi thành `VALIDATION_ERROR` và mảng `errors`.
 - **An toàn bảo mật**: Tuyệt đối không để lộ stack trace hoặc chi tiết truy vấn database thô ra ngoài client khi gặp lỗi không xác định (Internal Server Error 500). Ghi log đầy đủ tại server.
-- Tham khảo chi tiết tại `docs/architecture/error-handling.md`.
+- Tham khảo chi tiết tại `docs/engineering/architecture/error-handling.md`.
 
 ## Config and Environment Validation
 

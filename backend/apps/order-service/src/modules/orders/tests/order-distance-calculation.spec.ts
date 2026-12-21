@@ -1,8 +1,8 @@
 /**
  * @file order-distance-calculation.spec.ts
  * @description Kiểm thử thuật toán tính toán khoảng cách lộ trình (Haversine) và gắn nhãn cự ly cho cuốc xe của tài xế
- * @trace docs/services/order-service.md # /orders/driver/available & /orders/driver/trips
- * @trace docs/business/business-roadmap.md # Issue D2: Thuật toán chia cuốc (Order Routing)
+ * @trace docs/engineering/services/order-service.md # /orders/driver/available & /orders/driver/trips
+ * @trace docs/engineering/flows/driver/order-routing-dispatch.md
  * @plan address_book_and_driver_distance_plan.md # 4.1 Automated Unit Tests
  */
 

@@ -2,7 +2,7 @@
  * @file user-avatar-upload.spec.ts
  * @description Unit tests for user avatar upload via LocalStack S3 and DB update
  * @trace docs/plans/platform/localstack-s3-asset-storage.md
- * @trace docs/services/user-service.md # POST /api/users/avatar
+ * @trace docs/engineering/services/user-service.md # POST /api/users/avatar
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';

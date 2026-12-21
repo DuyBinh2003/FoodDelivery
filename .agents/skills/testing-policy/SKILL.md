@@ -12,10 +12,10 @@ Tài liệu này định nghĩa các quy tắc và quy chuẩn bắt buộc dàn
 ## 1. NGUYÊN TẮC CỐT LÕI (CORE PRINCIPLES)
 
 1. **Kiểm thử dựa trên Thiết kế & Tài liệu (Docs & Plan-Driven Testing)**:
-   - Mọi test case phải bám sát theo luồng đã được đặc tả trong `docs/` (`architecture/`, `services/`, `features/`) hoặc Kế hoạch kỹ thuật (`Implementation Plan`) đã duyệt.
+   - Mọi test case phải bám sát theo luồng đã được đặc tả trong `docs/` và checklist được duyệt trong issue hoặc chat.
    - Không viết test vu vơ hoặc chỉ test các hàm getter/setter tầm thường; trọng tâm là xác thực logic nghiệp vụ (Business Invariants).
 2. **Truy xuất Nguồn gốc Bắt buộc (Mandatory Traceability)**:
-   - Mọi file test phải khai báo rõ ràng nguồn tài liệu tham chiếu (Doc/Plan Traceability Header) ở đầu file hoặc đầu `describe` block.
+   - Mọi file test phải khai báo rõ ràng nguồn tài liệu tham chiếu hiện hành (Traceability Header) ở đầu file hoặc đầu `describe` block.
 3. **Phủ đủ 3 Nhánh Nghiệp vụ (The 3-Branch Rule)**:
    - Mỗi luồng nghiệp vụ bắt buộc phải kiểm thử đủ 3 nhánh:
      - 🟢 **Happy Path**: Dữ liệu chuẩn, tài nguyên hợp lệ, thực thi thành công.
@@ -73,9 +73,8 @@ Agent **PHẢI** tuân thủ khung mẫu sau khi viết test:
 /**
  * @file <flow-or-usecase>.spec.ts
  * @description Kiểm thử luồng nghiệp vụ <Tên luồng>
- * @trace docs/services/<service-name>.md # <Section>
- * @trace docs/architecture/<diagram-name>.md # <Phase/Step>
- * @plan <plan-name>.md # Verification Plan
+ * @trace docs/business/<domain>/<flow>.md # <Quy tắc>
+ * @trace docs/engineering/services/<service-name>.md # <Hợp đồng>
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -85,18 +84,13 @@ import { TargetUseCase } from '@/modules/<module>/usecases/target.usecase.js';
 describe('<TargetUseCase | Business Flow Name>', () => {
   const originalFetch = global.fetch;
   let useCase: TargetUseCase;
-  let mockReadRepo: any;
-  let mockWriteRepo: any;
-  let mockConfigService: any;
+  const mockReadRepo = { findById: vi.fn() };
+  const mockWriteRepo = { save: vi.fn() };
 
   beforeEach(() => {
-    mockReadRepo = {
-      findById: vi.fn(),
-    };
-    mockWriteRepo = {
-      save: vi.fn(),
-    };
-    mockConfigService = {
+    mockReadRepo.findById.mockReset();
+    mockWriteRepo.save.mockReset();
+    const mockConfigService = {
       getOrThrow: vi.fn((key: string) => {
         if (key === 'services.userUrl') return 'http://localhost:3001';
         return '';
@@ -176,28 +170,10 @@ describe('<TargetUseCase | Business Flow Name>', () => {
 
 Trước khi Agent tuyên bố hoàn thành task hoặc tạo Walkthrough, bắt buộc phải rà soát qua checklist sau:
 
-- [ ] **1. Kế hoạch (Plan) đã liệt kê kịch bản test**: Trong file Implementation Plan, mục `## Verification Plan > ### Automated Tests` phải ghi rõ các test case dự kiến.
-- [ ] **2. Có Traceability Header**: Đầu file test có comment trích dẫn rõ file `docs/` hoặc `plan` tương ứng.
+- [ ] **1. Kịch bản** ghi đủ ba nhánh trong checklist chung được duyệt.
+- [ ] **2. Truy xuất** trỏ đến mục liên quan trong tài liệu hiện hành. Kiểm tra đường dẫn thật từ gốc repo. Chỉ giữ các dòng phù hợp. Khi chuyển nhóm tài liệu, cập nhật header trước khi bỏ tài liệu cũ.
 - [ ] **3. Đủ 3 nhánh**: Có test case cho Happy Path, Edge Case và Error/Rejection Flow.
 - [ ] **4. Sử dụng Vitest**: Dùng `describe`, `it`, `expect`, `vi` từ `'vitest'` (không import từ jest).
-- [ ] **5. Không dùng `any` bừa bãi**: Định nghĩa type rõ ràng hoặc ép kiểu an toàn khi mock.
-- [ ] **6. 100% Pass Unit Tests**: Chạy lệnh test tại thư mục backend / frontend và xác nhận toàn bộ test suite đều xanh:
-  ```bash
-  cd backend && npm test
-  cd frontend && npm test
-  ```
-- [ ] **7. Không làm vỡ test cũ**: Các test suite đã tồn tại của các module khác vẫn phải pass 100%.
-- [ ] **8. Vượt qua Linter (0 warnings, 0 errors)**:
-  ```bash
-  cd backend && npm run lint    # oxlint + check-imports
-  cd frontend && npm run lint   # eslint
-  ```
-- [ ] **9. Typecheck nghiêm ngặt (0 error)**:
-  ```bash
-  cd frontend && npx tsc --noEmit
-  ```
-- [ ] **10. Build thử nghiệm thành công (Build Verification)**:
-  ```bash
-  cd backend && npm run build
-  cd frontend && npm run build
-  ```
+- [ ] **5. Không dùng `any`**: Định nghĩa type rõ ràng hoặc ép kiểu an toàn khi mock.
+- [ ] **6. Kiểm tra từng ứng dụng bị tác động** theo [AGENTS.md](../../../AGENTS.md). Từ thư mục ứng dụng tương ứng (`backend/` hoặc `frontend/`), lần lượt chạy `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`. Không chấp nhận lỗi, cảnh báo lint hoặc test thất bại.
+- [ ] **7. Kiểm tra bộ test thực chạy.** Đối chiếu cấu hình runner với đuôi file, ghi số test và bộ bị bỏ sót. Chạy riêng một file không thay thế chạy toàn bộ bộ test.

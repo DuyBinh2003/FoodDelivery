@@ -73,5 +73,5 @@ features/orders/
 - **Không hiển thị lỗi Dev cho người dùng**: Tuyệt đối không hiển thị trực tiếp `err.message` thô (như "API Error: Bad Request (400)" hay URL mạng). Luôn sử dụng `getErrorMessage(error)` hoặc `notifyApiError(error)` từ `@/lib/error-handler` để hiển thị thông điệp tiếng Việt dễ hiểu.
 - **Component ErrorState**: Khi một khối dữ liệu (Tab, Danh sách, Card) tải thất bại, không để màn hình trắng hoặc tải vô tận; bắt buộc hiển thị component `ErrorState` (`@/components/ui/error-state/error-state`) kèm nút Thử lại (`onRetry`).
 - **Xử lý 401 Unauthorized**: `apiClient` tự động xóa token và chuyển hướng an toàn về `/login?expired=1&redirect=...`.
-- Tham khảo chi tiết tại `docs/architecture/error-handling.md`.
+- Tham khảo chi tiết tại `docs/engineering/architecture/error-handling.md`.
 
