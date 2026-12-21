@@ -17,8 +17,19 @@ Sau khi kiểm tra [giỏ hàng](cart.md), khách xem tiền món, [ưu đãi v�
 
 **Mất kết nối sau khi bấm đặt.** Hiện “Đang kiểm tra đơn” và tự kiểm tra lần đặt vừa rồi trong tối đa 30 giây. Nếu tìm thấy đơn, mở đúng đơn đó và tiếp tục thanh toán khi cần. Nếu chưa rõ kết quả, hiện mã tra cứu, “Kiểm tra lại” và “Xem đơn của tôi”. Tải lại trang vẫn tra cùng lần đặt. Chỉ cho đặt mới khi đã rõ kết quả.
 
-**Cách nghiệm thu.** Dùng [ví dụ điểm thưởng](../promotions/loyalty.md). Đổi số tiền sau khi khách bấm đặt. Khách phải thấy tổng mới và có quyền quyết định có tiếp tục hay không.
+### Khi khách bấm lại hoặc đổi thiết bị
+
+Một lần đặt chỉ có một kết quả. Khi đơn đang được tạo, chờ thanh toán hoặc chưa rõ kết quả, khách dùng cùng tài khoản trên thiết bị khác sẽ thấy lại lần đặt đó nếu các thông tin sau trùng nhau.
+
+- Cùng quán, người nhận, số điện thoại và địa chỉ.
+- Cùng món, tùy chọn, số lượng và ghi chú từng món cũng như ghi chú chung. Thứ tự các dòng không quan trọng.
+
+Đổi mã, số điểm hoặc phương thức thanh toán vẫn dẫn về lần đặt cũ. Muốn đổi phương thức hoặc ưu đãi, khách cần chờ xác nhận chưa thu tiền, hủy đơn cũ rồi xem lại giá với giỏ đã giữ. Giỏ khác vẫn đặt được.
+
+**Cách nghiệm thu.** Dùng [ví dụ điểm thưởng](../promotions/loyalty.md). Tăng phí giao 3.000đ đồng thời giảm tiền món 3.000đ, giữ nguyên các khoản khác. Dù tổng không đổi, khách vẫn cần xác nhận lại hai khoản đã thay đổi. Sau khi xác nhận, mở lại cùng giỏ trên thiết bị khác và kiểm tra chỉ có một đơn.
 
 ## Dành cho dev
+
+[Xác nhận và tra cứu](../../../backend/apps/order-service/src/modules/orders/usecases/confirm-checkout.usecase.ts) · [Test xác nhận](../../../backend/apps/order-service/src/modules/orders/tests/confirm-checkout.spec.ts) · [Test nhiều thiết bị](../../../backend/apps/order-service/src/modules/orders/tests/checkout-attempt.e2e-spec.ts)
 
 [Order Service](../../engineering/services/order-service.md) · [Báo giá](../../../backend/apps/order-service/src/modules/orders/usecases/checkout-quote.usecase.ts) · [Test báo giá](../../../backend/apps/order-service/src/modules/orders/tests/checkout-quote.spec.ts) · [Trang xác nhận](../../../frontend/src/app/checkout/page.tsx) · [Tạo đơn](../../../backend/apps/order-service/src/modules/orders/usecases/create-order.usecase.ts) · [Test voucher hiện có](../../../backend/apps/order-service/src/modules/orders/tests/create-order-voucher.spec.ts)

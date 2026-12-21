@@ -10,6 +10,43 @@ export const shorthands = undefined;
  */
 export const up = (pgm) => {
   const schema = 'schema_order';
+  // Checkout is private until payment/benefit processing hands it off to the order lifecycle.
+  pgm.sql(`
+    CREATE TABLE schema_order.t_checkout_attempt (
+      id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+      customer_id uuid NOT NULL,
+      delivery_key varchar(64) NOT NULL,
+      selection jsonb NOT NULL,
+      confirmation varchar(64) NOT NULL,
+      result jsonb,
+      closed_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      is_deleted boolean NOT NULL DEFAULT false,
+      UNIQUE (customer_id, id),
+      CHECK (result IS NULL OR (result ? 'status' AND result->>'status' IN ('READY', 'RECONFIRM', 'REJECTED')))
+    );
+    CREATE UNIQUE INDEX uq_checkout_active_delivery
+      ON schema_order.t_checkout_attempt (customer_id, delivery_key)
+      WHERE closed_at IS NULL AND NOT is_deleted;
+    CREATE UNIQUE INDEX uq_checkout_order_id
+      ON schema_order.t_checkout_attempt ((result->>'order_id'))
+      WHERE result->>'status' = 'READY';
+
+    CREATE TABLE schema_order.t_checkout_request (
+      id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+      customer_id uuid NOT NULL,
+      request_id uuid NOT NULL,
+      request_key varchar(64) NOT NULL,
+      attempt_id uuid NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      is_deleted boolean NOT NULL DEFAULT false,
+      UNIQUE (customer_id, request_id),
+      FOREIGN KEY (customer_id, attempt_id)
+        REFERENCES schema_order.t_checkout_attempt (customer_id, id) ON DELETE RESTRICT
+    );
+  `);
   
   pgm.createTable({ schema, name: 't_order' }, {
     id: { type: 'uuid', primaryKey: true, default: pgm.func('uuid_generate_v4()') },
@@ -75,6 +112,8 @@ export const up = (pgm) => {
  */
 export const down = (pgm) => {
   const schema = 'schema_order';
+  pgm.dropTable({ schema, name: 't_checkout_request' });
+  pgm.dropTable({ schema, name: 't_checkout_attempt' });
   pgm.dropTable({ schema, name: 't_order_review' }, { ifExists: true });
   pgm.dropTable({ schema, name: 't_order_item' });
   pgm.dropTable({ schema, name: 't_order' });

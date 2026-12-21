@@ -1,4 +1,6 @@
 import { CheckoutQuoteController } from '@/modules/orders/checkout-quote.controller.js';
+import { CheckoutAttemptRepository } from '@/modules/orders/repositories/checkout-attempt.repository.js';
+import { ConfirmCheckoutUseCase } from '@/modules/orders/usecases/confirm-checkout.usecase.js';
 import { CheckoutQuoteUseCase } from '@/modules/orders/usecases/checkout-quote.usecase.js';
 import { CheckoutSourcesService } from '@/modules/orders/services/checkout-sources.service.js';
 import { OrdersInternalController } from '@/modules/orders/orders.internal.controller.js';
@@ -83,6 +85,8 @@ import { StorageModule } from '@/common/storage/index.js';
   ],
   controllers: [CheckoutQuoteController, OrdersController, OrdersInternalController, VouchersController],
   providers: [
+    CheckoutAttemptRepository,
+    ConfirmCheckoutUseCase,
     CheckoutSourcesService,
     CheckoutQuoteUseCase,
     OrderReadRepository,

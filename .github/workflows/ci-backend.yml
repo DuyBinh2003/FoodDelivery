@@ -19,6 +19,17 @@ jobs:
   quality-gate:
     name: Backend Quality Gate
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: checkout_ci
+          POSTGRES_PASSWORD: checkout_ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U checkout_ci -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: ./backend
@@ -48,6 +59,11 @@ jobs:
 
       - name: 🏗️ Build Check (all services)
         run: npm run build
+
+      - name: Checkout concurrency and recovery (PostgreSQL)
+        env:
+          CHECKOUT_TEST_DATABASE_URL: postgresql://checkout_ci:checkout_ci@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/postgres
+        run: npm run test:e2e
 
       - name: 📊 Upload Test Results
         if: always()

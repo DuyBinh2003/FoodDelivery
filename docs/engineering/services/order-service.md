@@ -122,6 +122,35 @@ sequenceDiagram
 
 Kiểm tra [giá và tùy chọn](../../../backend/apps/order-service/src/modules/orders/tests/checkout-menu.spec.ts), [ưu đãi và lỗi nguồn](../../../backend/apps/order-service/src/modules/orders/tests/checkout-quote.spec.ts), [JWT, DTO và lỗi HTTP](../../../backend/apps/order-service/src/modules/orders/tests/checkout-quote-http.spec.ts), [phí Admin](admin-service.md) và [điểm User](user-service.md).
 
+### Xác nhận và tra cứu lần đặt
+
+[ConfirmCheckoutUseCase](../../../backend/apps/order-service/src/modules/orders/usecases/confirm-checkout.usecase.ts) là thành phần nội bộ cho [xác nhận đơn](../../business/ordering/checkout.md). Chưa có route công khai nối vào thành phần này. `POST /orders` và `POST /orders/checkout-quote` vẫn giữ hợp đồng hiện tại.
+
+1. `preview(customerId, selection)` kiểm tra [đầu vào](../../../backend/apps/order-service/src/modules/orders/dto/confirm-checkout.dto.ts) rồi gọi bộ báo giá. Lưu lại `selection` và `confirmation` trả về để gửi khi khách xác nhận. Nếu 5.000 điểm được hạ còn 4.000, lần xác nhận chỉ yêu cầu tối đa 4.000. Danh tính khách phải lấy từ phiên đã xác thực.
+2. `execute(customerId, {request_id, selection, confirmation})` nhận một UUID cho mỗi lần bấm xác nhận mới. Khi mất phản hồi, gửi lại đúng yêu cầu cũ. Dùng cùng mã cho nội dung khác trả lỗi 409. Client không gửi giá. [Khóa xác nhận](../../../backend/apps/order-service/src/modules/orders/services/checkout-confirmation.ts) giúp phát hiện chênh lệch, không cấp quyền và không giữ giá.
+3. `lookup(customerId, requestId)` chỉ đọc theo chủ sở hữu. Kết quả null cho biết chưa tìm thấy bản ghi của khách. Không suy ra đơn đã thất bại khi yêu cầu ban đầu còn trên đường đến máy chủ.
+
+```mermaid
+flowchart TD
+    A[Nhận xác nhận] --> B{Đã có kết quả cho mã này hoặc lần giao đang mở?}
+    B -->|Có| C[Trả kết quả đã lưu]
+    B -->|Chưa| D[Ghi hoặc tìm lại lựa chọn gốc]
+    D --> E[Tính lại bằng dữ liệu hiện hành]
+    E --> F{Đối chiếu từng khoản và lựa chọn}
+    F -->|Khớp| G[READY]
+    F -->|Thay đổi| H[RECONFIRM]
+    F -->|Không đủ điều kiện hoặc lỗi nguồn| I[REJECTED]
+```
+
+| [Kết quả](../../../backend/apps/order-service/src/modules/orders/services/checkout-attempt.ts) | Cách xử lý |
+| --- | --- |
+| `result = null` | Đã lưu lựa chọn, chưa chốt kết quả. Gửi lại cùng yêu cầu để tiếp tục nếu lần tính bị ngắt. |
+| `READY` | Có mã đơn và giá đã kiểm tra. Giữ nhận diện lần giao đang mở. Chưa trừ điểm, giữ voucher, thu tiền, ghi vào lịch sử đơn hay phát sự kiện tới quán. |
+| `RECONFIRM` | Trả báo giá mới. Khách xác nhận lại với mã yêu cầu mới. |
+| `REJECTED` | Lưu lỗi nghiệp vụ 422 hoặc lỗi nguồn báo giá 503. Sau khi sửa hoặc thử kiểm tra lại, dùng mã mới. |
+
+[Kho lưu trữ](../../../backend/apps/order-service/src/modules/orders/repositories/checkout-attempt.repository.ts) dùng hai giao dịch ngắn khóa theo khách. Giao dịch đầu gắn mã yêu cầu vào lần đặt. Giao dịch sau chỉ ghi khi chưa có kết quả và trả kết quả thắng nếu nhiều yêu cầu cùng hoàn tất. Đọc nguồn giá ở giữa, ngoài khóa. Lỗi lưu trữ `CHECKOUT_STORAGE_UNAVAILABLE` cần tra cứu lại bằng mã cũ. Khi hai thiết bị gửi cùng nội dung giao, mỗi mã đều dẫn về lựa chọn đầu tiên, kể cả khi phương thức trả tiền khác nhau.
+
 ### Lời gọi nội bộ
 
 [OrdersInternalController](../../../backend/apps/order-service/src/modules/orders/orders.internal.controller.ts) và các handler nội bộ ở [VouchersController](../../../backend/apps/order-service/src/modules/orders/vouchers.controller.ts) không khai báo guard cục bộ. Các đường dẫn trong bảng là URL ở service. Mã 200 là phản hồi thành công của các handler này.
@@ -150,6 +179,15 @@ Kiểm tra [giá và tùy chọn](../../../backend/apps/order-service/src/module
 | Redis Pub/Sub `order:events:{id}` | Phát dữ liệu đơn khi trạng thái cập nhật. | [OrderEventsService](../../../backend/apps/order-service/src/modules/orders/services/order-events.service.ts) phục vụ SSE. |
 
 ## 6. Dữ liệu trong `schema_order`
+
+| Bảng trong [migration Order](../../../backend/migrations/order-service/1788925717898_order-service-tables.js) | Dữ liệu và ràng buộc |
+| --- | --- |
+| `t_checkout_attempt` | `id` và `customer_id` kiểu UUID. `selection` và `result` kiểu JSONB. `confirmation` và `delivery_key` kiểu varchar(64). Duy nhất theo khách và nội dung giao khi `closed_at` còn null và chưa xóa. Mã đơn trong kết quả READY là duy nhất. |
+| `t_checkout_request` | UUID duy nhất theo cặp `customer_id, request_id`. `request_key` kiểu varchar(64) nhận diện nội dung. Khóa ngoại `customer_id, attempt_id` chỉ trỏ tới lần đặt của chính khách đó. |
+
+Các bản ghi từ chối và yêu cầu xác nhận lại đóng ngay, vẫn tra cứu được. Tách dữ liệu này khỏi `t_order` để lần xác nhận chưa chuyển quán không làm mất ưu đãi đơn đầu tiên. Xem [kiểm thử phục hồi và tranh chấp](../testing/README.md).
+
+**Database dev đã chạy migration Order.** Lệnh `npm run migrate:order` bỏ qua migration đã ghi nhận. Kiểm tra hai bảng trên trong `schema_order`. Nếu cả hai đều thiếu, chạy riêng phần SQL bên trong khối `pgm.sql` đầu tiên của migration Order trong một giao dịch, từ `CREATE TABLE schema_order.t_checkout_attempt` đến hết định nghĩa `t_checkout_request`, gồm cả hai chỉ mục. Kiểm tra lại hai bảng trước khi commit. Nếu chỉ thiếu một bảng hoặc chỉ mục, đối chiếu schema trước khi sửa. Không cần reset dữ liệu. Database mới dùng luồng migration bình thường.
 
 Cơ sở dữ liệu của Order Service hoàn toàn độc lập, lưu trữ tại schema PostgreSQL `schema_order`. Mọi liên kết ra thực thể ngoài (User, Restaurant, Driver, Menu Item) đều là **Logical References** bằng UUID.
 

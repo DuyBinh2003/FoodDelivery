@@ -2,7 +2,8 @@
  * @file create-order-voucher.spec.ts
  * @description Unit tests for Server-Authoritative Voucher Integration in CreateOrderUseCase,
  *   EvaluateVoucherSelectionUseCase, VoucherRuleEvaluatorService, ManageVouchersUseCase, and UpdateOrderStatusUseCase.
- * @trace docs/plans/platform/voucher-system-enterprise-upgrade.md # Section 6.1
+ * @trace docs/business/promotions/vouchers.md
+ * @trace docs/engineering/services/order-service.md
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -394,6 +395,7 @@ describe('CreateOrder & Enterprise Voucher Integration Suite', () => {
 
   describe('Edge Cases', () => {
     it('EC-01: EvaluateVoucherSelection keeps user custom voucher even if lower than other non-selected vouchers', async () => {
+      global.fetch = vi.fn(async () => Response.json({ wallet: { tier: 'BRONZE' } }));
       const smallVoucher = makeVoucher({
         id: 'v-small',
         code: 'SMALL10K',
@@ -495,6 +497,7 @@ describe('CreateOrder & Enterprise Voucher Integration Suite', () => {
     });
 
     it('ERR-02: RuleEvaluator blocks FIRST_ORDER voucher for returning customer with previous orders', async () => {
+      global.fetch = vi.fn(async () => Response.json({ wallet: { tier: 'BRONZE' } }));
       mockOrderReadRepo.findHistoryByCustomerId.mockResolvedValue([
         { id: 'old-ord', status: OrderStatus.COMPLETED, created_at: new Date() },
       ]);

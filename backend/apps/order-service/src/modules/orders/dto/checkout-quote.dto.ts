@@ -21,7 +21,7 @@ class CheckoutModifierDto {
   choice_id: string;
 }
 
-class CheckoutItemDto {
+export class CheckoutItemDto {
   @scalar()
   @IsUUID()
   menu_item_id: string;

@@ -24,6 +24,12 @@ Dùng Node.js 24 và cài bằng `npm ci` trong từng ứng dụng. Chuẩn b�
 - Khi sửa riêng Order, có thể chạy nhanh `npx tsc --noEmit -p apps/order-service/tsconfig.json`. Dùng `npm run typecheck` để nghiệm thu toàn backend. Gọi trực tiếp `tsc` ở gốc chỉ dùng bản đồ đường dẫn chung và có thể báo sai lỗi phân giải module.
 - `npm test` chạy Vitest trong backend. Dùng `npx vitest list --filesOnly` để xem các file được chọn. `npm run build` biên dịch toàn bộ ứng dụng Nest rồi [chuyển các đường dẫn import](../../../backend/scripts/resolve-aliases.js) trong kết quả build.
 
+### Giao dịch checkout trên PostgreSQL
+
+Từ `backend/`, đặt biến `CHECKOUT_TEST_DATABASE_URL` trỏ tới một PostgreSQL cục bộ dành cho test trên localhost, với quyền tạo database. Chạy `npm run test:e2e`. [Cấu hình tích hợp](../../../backend/vitest.config.e2e.ts) nhận các file `*.e2e-spec.ts` riêng với `npm test`. CI backend cấp PostgreSQL 17 tạm cho bước này.
+
+[Bộ test](../../../backend/apps/order-service/src/modules/orders/tests/checkout-attempt.e2e-spec.ts) tạo database tên ngẫu nhiên, chạy migration Order, rồi dọn database đã tạo. Kiểm tra nhiều lần gửi đồng thời chỉ có một kết quả, yêu cầu khác chủ không đọc được dữ liệu, thay đổi giá cần xác nhận lại và lỗi ghi phải hoàn tác. Không dùng `DATABASE_URL` của ứng dụng làm cấu hình mặc định.
+
 ## Kiểm tra frontend
 
 - `npm run typecheck` tạo kiểu cho route bằng Next.js trước khi chạy TypeScript. Frontend tự cài Vitest từ lockfile của mình.
@@ -47,6 +53,7 @@ Các liên kết chỉ ra phạm vi của từng bộ test. Ví dụ, test xoay 
 
 | Chủ đề | Backend | Frontend |
 | --- | --- | --- |
+| [Xác nhận và tra cứu lần đặt](../../business/ordering/checkout.md) | [checkout-confirmation](../../../backend/apps/order-service/src/modules/orders/tests/checkout-confirmation.spec.ts) · [confirm-checkout](../../../backend/apps/order-service/src/modules/orders/tests/confirm-checkout.spec.ts) · [checkout-attempt E2E](../../../backend/apps/order-service/src/modules/orders/tests/checkout-attempt.e2e-spec.ts) | — |
 | [Tài khoản và phiên](../../business/account/partners.md) | [auth-refresh-token-rotation](../../../backend/apps/user-service/src/modules/auth/tests/auth-refresh-token-rotation.spec.ts) | — |
 | [Thông tin nhận hàng](../../business/account/README.md) | [user-address](../../../backend/apps/user-service/src/modules/users/tests/user-address.spec.ts) · [user-avatar-upload](../../../backend/apps/user-service/src/modules/users/tests/user-avatar-upload.spec.ts) | — |
 | [Thực đơn và giờ bán](../../business/restaurant/README.md) | [operating-hours](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/operating-hours.spec.ts) · [restaurant-media-upload](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/restaurant-media-upload.spec.ts) · [restaurant-menu-options](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/restaurant-menu-options.spec.ts) · [restaurant-tags-and-options](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/restaurant-tags-and-options.spec.ts) | [operating-hours](../../../frontend/src/features/restaurant/tests/operating-hours.test.ts) · [restaurant-menu](../../../frontend/src/features/restaurant/tests/restaurant-menu.test.ts) |
