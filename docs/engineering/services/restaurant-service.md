@@ -2,13 +2,14 @@
 
 [Quản lý quán](../../business/restaurant/README.md) · [Hồ sơ đối tác](../../business/account/partners.md) · [Cổng nhà hàng](../flows/partner/merchant-partner-portal.md) · [Danh mục dịch vụ](README.md)
 
-Dịch vụ chạy ở cổng **4003** trong Compose. Quán và món nằm trong `schema_restaurant`. [Search](search-service.md) giữ bản sao để tìm kiếm. [Order](order-service.md) quản lý đơn và đọc trạng thái quán ở hai thời điểm khác nhau.
+Dịch vụ chạy ở cổng **4003** trong Compose. Quán và món nằm trong `schema_restaurant`. [Search](search-service.md) giữ bản sao để tìm kiếm. [Order](order-service.md) quản lý đơn và đọc trạng thái quán khi kiểm tra giỏ, báo giá và tạo đơn.
 
 ## Kiểm tra quán có thể nhận đơn
 
 | Khi nào | Dữ liệu đọc | Cách xử lý |
 | --- | --- | --- |
 | [Kiểm tra giỏ](../../../backend/apps/order-service/src/modules/orders/usecases/validate-cart.usecase.ts) | `/internal/restaurants/:id/status` và `/menu` của cùng quán | Kiểm tra `is_active`, mã món và `is_available`. Nếu không đọc được trạng thái, luồng vẫn thử đọc thực đơn. |
+| [Báo giá](../../../backend/apps/order-service/src/modules/orders/services/checkout-sources.service.ts) | `/internal/restaurants/:id/operating-status`, sau đó `/internal/restaurants/menu-items?restaurantIds=:id` | Chỉ lấy món đang bán kèm danh mục khi quán mở. [Kiểm tra từng dòng](../../../backend/apps/order-service/src/modules/orders/tests/checkout-menu.spec.ts) theo mã món, nhóm và lựa chọn. Lỗi nguồn dừng báo giá. |
 | [Tạo đơn](../../../backend/apps/order-service/src/modules/orders/usecases/create-order.usecase.ts) | `/internal/restaurants/:id/operating-status` | Chặn khi nhận được `isOpen: false`. Lỗi kết nối hay phản hồi HTTP không thành công ở bước đọc trạng thái có thể cho phép luồng tiếp tục. |
 
 [Kiểm tra giờ](../../../backend/apps/restaurant-service/src/modules/restaurants/usecases/check-operating-status.usecase.ts) ưu tiên trạng thái tạm dừng của quán rồi xét lịch theo `Asia/Ho_Chi_Minh` (Chủ nhật bằng 0). Ngày thiếu lịch dùng 08:00 đến trước 22:00. Nếu ngày đó có dòng nghỉ cả ngày thì quán đóng. Mỗi ca tính cả thời điểm mở và loại thời điểm đóng. Giữa hai ca có thể nhận `BREAK_TIME`.

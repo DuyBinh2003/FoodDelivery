@@ -1,3 +1,6 @@
+import { CheckoutQuoteController } from '@/modules/orders/checkout-quote.controller.js';
+import { CheckoutQuoteUseCase } from '@/modules/orders/usecases/checkout-quote.usecase.js';
+import { CheckoutSourcesService } from '@/modules/orders/services/checkout-sources.service.js';
 import { OrdersInternalController } from '@/modules/orders/orders.internal.controller.js';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -78,8 +81,10 @@ import { StorageModule } from '@/common/storage/index.js';
     StorageModule,
     PassportModule.register({ defaultStrategy: 'jwt' }),
   ],
-  controllers: [OrdersController, OrdersInternalController, VouchersController],
+  controllers: [CheckoutQuoteController, OrdersController, OrdersInternalController, VouchersController],
   providers: [
+    CheckoutSourcesService,
+    CheckoutQuoteUseCase,
     OrderReadRepository,
     OrderWriteRepository,
     OrderRedisRepository,

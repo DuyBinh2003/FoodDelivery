@@ -46,5 +46,5 @@ Tài liệu mô tả kiến trúc giao diện người dùng (UI/UX), Design Sys
 
 ## 3. Kiểm thử & CI Gate
 
-- **Unit Tests:** `npm test` (`node --test`) gồm `src/lib/tests/theme-i18n.test.ts` và `src/features/home/tests/ui-refactor-v2.test.ts` cùng toàn bộ test suite hiện hữu (**199/199 tests passed, 84 suites**).
-- **Linter, TypeScript & Build:** `npm run lint` (0 errors, 0 warnings), `npx tsc --noEmit` (0 errors), `npm run build` (29/29 routes thành công).
+- `npm test` chạy cả Node Test và Vitest. Khi sửa giao diện chung, xem [test chủ đề và ngôn ngữ](../../../frontend/src/lib/tests/theme-i18n.test.ts) cùng [test giao diện trang chủ](../../../frontend/src/features/home/tests/ui-refactor-v2.test.ts).
+- Chạy [bốn bước kiểm tra frontend](../testing/README.md) gồm lint, kiểm tra kiểu, test và build.

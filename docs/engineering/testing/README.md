@@ -6,7 +6,7 @@ Từ thư mục ứng dụng bị tác động, chạy lần lượt bốn lện
 
 ```sh
 npm run lint
-npx tsc --noEmit
+npm run typecheck
 npm test
 npm run build
 ```
@@ -14,13 +14,22 @@ npm run build
 | Ứng dụng | Bộ thực thi | Đối chiếu |
 | --- | --- | --- |
 | [Backend](../../../backend/package.json) | [Vitest](../../../backend/vitest.config.ts) | [CI backend](../../../.github/workflows/ci-backend.yml) |
-| [Frontend](../../../frontend/package.json) | Node chọn `src/**/*.test.ts` và `src/**/*.test.tsx` | [CI frontend](../../../.github/workflows/ci-frontend.yml) chỉ chạy lint và build |
+| [Frontend](../../../frontend/package.json) | Node Test và [Vitest](../../../frontend/vitest.config.ts) | [CI frontend](../../../.github/workflows/ci-frontend.yml) |
 
-Các file Vitest [chatApi](../../../frontend/src/features/ai-chat/tests/chatApi.spec.ts) và [useChatStore](../../../frontend/src/features/ai-chat/tests/useChatStore.spec.ts) nằm ngoài mẫu chọn của Node. Không dùng kết quả đó để kết luận hai bộ này đã đạt.
+Dùng Node.js 24 và cài bằng `npm ci` trong từng ứng dụng. Chuẩn bị [môi trường cục bộ](../../operations/local-development.md) trước khi chạy Next.js. Mỗi workflow chạy bốn bước trên với ứng dụng tương ứng. Cảnh báo lint làm bước kiểm tra thất bại.
 
-## Kiểm tra alias theo service
+## Kiểm tra backend
 
-[TypeScript ở gốc backend](../../../backend/tsconfig.json) chỉ khai báo alias chung. Mỗi service có cấu hình riêng cho `@/*`. Khi thấy lỗi phân giải module, chạy thêm từ `backend/`, ví dụ `npx tsc --noEmit -p apps/order-service/tsconfig.json`. Báo riêng kết quả của từng cấu hình và của lệnh ở gốc.
+- [Typecheck](../../../backend/scripts/typecheck.js) đọc [danh sách ứng dụng Nest](../../../backend/nest-cli.json). Mỗi service có cấu hình riêng cho `@/*`. Các file TypeScript còn lại, gồm thư viện, script và cấu hình test, dùng [cấu hình chung](../../../backend/tsconfig.json). File TypeScript thuộc ứng dụng chưa đăng ký trong `apps/` làm lệnh thất bại.
+- Khi sửa riêng Order, có thể chạy nhanh `npx tsc --noEmit -p apps/order-service/tsconfig.json`. Dùng `npm run typecheck` để nghiệm thu toàn backend. Gọi trực tiếp `tsc` ở gốc chỉ dùng bản đồ đường dẫn chung và có thể báo sai lỗi phân giải module.
+- `npm test` chạy Vitest trong backend. Dùng `npx vitest list --filesOnly` để xem các file được chọn. `npm run build` biên dịch toàn bộ ứng dụng Nest rồi [chuyển các đường dẫn import](../../../backend/scripts/resolve-aliases.js) trong kết quả build.
+
+## Kiểm tra frontend
+
+- `npm run typecheck` tạo kiểu cho route bằng Next.js trước khi chạy TypeScript. Frontend tự cài Vitest từ lockfile của mình.
+- `npm test` chạy lần lượt `npm run test:node` cho `src/**/*.test.ts` và `src/**/*.test.tsx`, rồi `npm run test:vitest` cho `src/**/*.spec.ts` và `src/**/*.spec.tsx`. Nếu bước Node lỗi, Vitest chưa chạy.
+- Test mới dùng Vitest. Chuyển test Node khi chỉnh nghiệp vụ tương ứng, giữ đủ các ca kiểm thử. Khi test có trong repo nhưng thiếu kết quả, kiểm tra thư mục và đuôi file, đối chiếu với `npx vitest list --filesOnly` hoặc chạy riêng file Node bằng `node --test <đường-dẫn>`.
+- Khi kiểm tra trợ lý, cần thấy cả [chatApi](../../../frontend/src/features/ai-chat/tests/chatApi.spec.ts) và [useChatStore](../../../frontend/src/features/ai-chat/tests/useChatStore.spec.ts) trong danh sách Vitest phía frontend.
 
 ## Lần theo một quy tắc
 
@@ -42,6 +51,7 @@ Các liên kết chỉ ra phạm vi của từng bộ test. Ví dụ, test xoay 
 | [Thông tin nhận hàng](../../business/account/README.md) | [user-address](../../../backend/apps/user-service/src/modules/users/tests/user-address.spec.ts) · [user-avatar-upload](../../../backend/apps/user-service/src/modules/users/tests/user-avatar-upload.spec.ts) | — |
 | [Thực đơn và giờ bán](../../business/restaurant/README.md) | [operating-hours](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/operating-hours.spec.ts) · [restaurant-media-upload](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/restaurant-media-upload.spec.ts) · [restaurant-menu-options](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/restaurant-menu-options.spec.ts) · [restaurant-tags-and-options](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/restaurant-tags-and-options.spec.ts) | [operating-hours](../../../frontend/src/features/restaurant/tests/operating-hours.test.ts) · [restaurant-menu](../../../frontend/src/features/restaurant/tests/restaurant-menu.test.ts) |
 | [Khám phá và tìm kiếm](../../business/ordering/cart.md) | [restaurant-discovery-feed](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/restaurant-discovery-feed.spec.ts) · [cqrs-projection](../../../backend/apps/search-service/src/modules/search/tests/cqrs-projection.spec.ts) · [menu-pagination-and-dish-projection](../../../backend/apps/search-service/src/modules/search/tests/menu-pagination-and-dish-projection.spec.ts) · [smart-search](../../../backend/apps/search-service/src/modules/search/tests/smart-search.spec.ts) | [home-feed](../../../frontend/src/features/home/tests/home-feed.test.ts) · [circuit-breaker-degradation](../../../frontend/src/features/search/tests/circuit-breaker-degradation.test.ts) · [menu-catalog](../../../frontend/src/features/search/tests/menu-catalog.test.ts) · [search-bar-loading](../../../frontend/src/features/search/tests/search-bar-loading.test.ts) · [search-history](../../../frontend/src/features/search/tests/search-history.test.ts) |
+| [Xem trước số tiền](../../business/ordering/checkout.md) | [checkout-quote-http](../../../backend/apps/order-service/src/modules/orders/tests/checkout-quote-http.spec.ts) · [checkout-menu](../../../backend/apps/order-service/src/modules/orders/tests/checkout-menu.spec.ts) · [checkout-quote](../../../backend/apps/order-service/src/modules/orders/tests/checkout-quote.spec.ts) · [get-checkout-delivery-fee](../../../backend/apps/admin-service/src/modules/admin/tests/get-checkout-delivery-fee.spec.ts) · [get-checkout-loyalty](../../../backend/apps/user-service/src/modules/loyalty/tests/get-checkout-loyalty.spec.ts) | — |
 | [Giá và tạo đơn](../../business/ordering/checkout.md) | [order-distance-calculation](../../../backend/apps/order-service/src/modules/orders/tests/order-distance-calculation.spec.ts) · [order-pricing-breakdown](../../../backend/apps/order-service/src/modules/orders/tests/order-pricing-breakdown.spec.ts) | — |
 | [Voucher](../../business/promotions/vouchers.md) | [create-order-voucher](../../../backend/apps/order-service/src/modules/orders/tests/create-order-voucher.spec.ts) · [enterprise-voucher-engine](../../../backend/apps/order-service/src/modules/orders/tests/enterprise-voucher-engine.spec.ts) · [voucher-engine](../../../backend/apps/order-service/src/modules/orders/tests/voucher-engine.spec.ts) · [voucher-settlement](../../../backend/apps/payment-service/src/modules/ledger/tests/voucher-settlement.spec.ts) | [voucher-checkout](../../../frontend/src/features/promotions/tests/voucher-checkout.test.ts) |
 | [Điểm](../../business/promotions/loyalty.md) | [order-loyalty](../../../backend/apps/order-service/src/modules/orders/tests/order-loyalty.spec.ts) · [loyalty-engine](../../../backend/apps/user-service/src/modules/loyalty/tests/loyalty-engine.spec.ts) | [loyalty-checkout](../../../frontend/src/features/loyalty/tests/loyalty-checkout.test.ts) |

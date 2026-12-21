@@ -1,9 +1,8 @@
 /**
  * @file useChatStore.spec.ts
  * @description Unit tests for AI Chat Zustand store managing drawer state, streaming messages, and feedback
- * @traceability
- *   - Plan: docs/plans/platform/ai-chatbox-rag-gemini.md # Section 10
- *   - Doc: docs/plans/platform/ai-chatbox-rag-gemini.md
+ * @trace docs/business/ai-assistant/README.md
+ * @trace docs/engineering/services/ai-service.md
  *   - Use Case: AI Chat Frontend Store State Management
  *   - Scenarios: Happy Path, Edge Cases, Error / Rejection Flow
  */

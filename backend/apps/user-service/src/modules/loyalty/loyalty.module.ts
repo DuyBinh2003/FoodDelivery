@@ -8,6 +8,7 @@ import { BurnPointsUseCase } from '@/modules/loyalty/usecases/burn-points.usecas
 import { EarnPointsUseCase } from '@/modules/loyalty/usecases/earn-points.usecase.js';
 import { RefundPointsUseCase } from '@/modules/loyalty/usecases/refund-points.usecase.js';
 import { GetLoyaltyProfileUseCase } from '@/modules/loyalty/usecases/get-loyalty-profile.usecase.js';
+import { GetCheckoutLoyaltyUseCase } from '@/modules/loyalty/usecases/get-checkout-loyalty.usecase.js';
 import { LoyaltyController } from '@/modules/loyalty/loyalty.controller.js';
 import { LoyaltyInternalController } from '@/modules/loyalty/loyalty.internal.controller.js';
 
@@ -23,6 +24,7 @@ import { LoyaltyInternalController } from '@/modules/loyalty/loyalty.internal.co
     EarnPointsUseCase,
     RefundPointsUseCase,
     GetLoyaltyProfileUseCase,
+    GetCheckoutLoyaltyUseCase,
   ],
   exports: [
     LoyaltyRepository,

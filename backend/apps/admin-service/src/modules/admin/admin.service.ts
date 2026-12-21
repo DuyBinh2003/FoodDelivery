@@ -12,6 +12,7 @@ import {
 import { CreateDisputeDto } from '@/modules/admin/dto/create-dispute.dto.js';
 import { ResolveDisputeDto } from '@/modules/admin/dto/resolve-dispute.dto.js';
 import { ReviewApprovalDto, ApprovalStatus } from '@/modules/admin/dto/review-approval.dto.js';
+import { BASE_DELIVERY_FEE_CONFIG_KEY } from '@/modules/admin/constants/system-config.constants.js';
 
 export const DEFAULT_SYSTEM_CONFIGS: Array<{
   config_key: string;
@@ -21,7 +22,7 @@ export const DEFAULT_SYSTEM_CONFIGS: Array<{
   { config_key: 'RESTAURANT_COMMISSION_RATE', config_value: '20', description: 'Tỷ lệ hoa hồng chiết khấu nhà hàng (%)' },
   { config_key: 'DRIVER_FEE_RATE', config_value: '10', description: 'Tỷ lệ phí nền tảng trích từ cuốc xe tài xế (%)' },
   { config_key: 'TAX_RATE', config_value: '8', description: 'Thuế suất VAT (%)' },
-  { config_key: 'BASE_DELIVERY_FEE_VND', config_value: '15000', description: 'Cước phí giao hàng cơ sở tối thiểu (VNĐ)' },
+  { config_key: BASE_DELIVERY_FEE_CONFIG_KEY, config_value: '15000', description: 'Cước phí giao hàng cơ sở tối thiểu (VNĐ)' },
   { config_key: 'MIN_ORDER_AMOUNT_VND', config_value: '20000', description: 'Giá trị đơn hàng tối thiểu để đặt món (VNĐ)' },
   { config_key: 'MAX_DELIVERY_RADIUS_KM', config_value: '15', description: 'Bán kính giao hàng tối đa giữa quán và khách (km)' },
   { config_key: 'DRIVER_ACCEPT_TIMEOUT_SECONDS', config_value: '30', description: 'Thời gian đếm ngược tài xế bấm nhận cuốc (giây)' },

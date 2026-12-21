@@ -13,9 +13,6 @@ on:
       - ".github/workflows/ci-frontend.yml"
 
 jobs:
-  # ==========================================
-  # JOB: Lint + Build Check
-  # ==========================================
   quality-gate:
     name: Frontend Quality Gate
     runs-on: ubuntu-latest
@@ -39,35 +36,15 @@ jobs:
 
       - name: 🔧 Setup Environment Variables
         run: cp .env.example .env.local
-        # Tạo .env.example trong frontend nếu chưa có
-        continue-on-error: true
-
-      - name: 📝 Generate minimal .env.local for CI
-        run: |
-          cat > .env.local << 'EOF'
-          NEXT_PUBLIC_API_GATEWAY_URL=/api
-          NEXT_PUBLIC_INTERNAL_API_GATEWAY_URL=http://localhost:8080/api
-          NEXT_PUBLIC_API_URL=http://localhost:8080/api
-          NEXT_PUBLIC_BACKEND_URL=http://localhost:8080
-          NEXT_PUBLIC_USER_SERVICE_URL=http://localhost:4001
-          NEXT_PUBLIC_ADMIN_SERVICE_URL=http://localhost:4002
-          NEXT_PUBLIC_RESTAURANT_SERVICE_URL=http://localhost:4003
-          NEXT_PUBLIC_ORDER_SERVICE_URL=http://localhost:4004
-          NEXT_PUBLIC_DELIVERY_SERVICE_URL=http://localhost:4005
-          NEXT_PUBLIC_SEARCH_SERVICE_URL=http://localhost:4006
-          NEXT_PUBLIC_PAYMENT_SERVICE_URL=http://localhost:4007
-          NEXT_PUBLIC_AI_SERVICE_URL=http://localhost:5001
-          NEXT_PUBLIC_API_TIMEOUT=10000
-          NEXT_PUBLIC_ADMIN_WS_URL=/admin
-          NEXT_PUBLIC_ADMIN_WS_PATH=/ws/admin/socket.io
-          NEXT_PUBLIC_USER_WS_URL=/user
-          NEXT_PUBLIC_USER_WS_PATH=/ws/user/socket.io
-          NEXT_PUBLIC_DELIVERY_WS_URL=/delivery
-          NEXT_PUBLIC_DELIVERY_WS_PATH=/ws/delivery/socket.io
-          EOF
 
       - name: 🧹 Lint (ESLint — 0 warnings/errors)
         run: npm run lint
+
+      - name: 🔎 Type Check
+        run: npm run typecheck
+
+      - name: 🧪 Unit Tests (Node and Vitest)
+        run: npm test
 
       - name: 🏗️ Build Check (next build)
         run: npm run build

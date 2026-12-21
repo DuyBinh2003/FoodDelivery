@@ -1,9 +1,8 @@
 /**
  * @file chatApi.spec.ts
  * @description Unit tests for AI Chat frontend API client: session management, feedback, and SSE streaming
- * @traceability
- *   - Plan: docs/plans/platform/ai-chatbox-rag-gemini.md # Section 10
- *   - Doc: docs/plans/platform/ai-chatbox-rag-gemini.md
+ * @trace docs/business/ai-assistant/README.md
+ * @trace docs/engineering/services/ai-service.md
  *   - Use Case: AI Chat Frontend API Layer
  *   - Scenarios: Happy Path, Edge Cases, Error / Rejection Flow
  */

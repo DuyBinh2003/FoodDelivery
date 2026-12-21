@@ -2,7 +2,6 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { VoucherRepository } from '@/modules/orders/repositories/voucher.repository.js';
 import { Voucher } from '@/modules/orders/entities/voucher.entity.js';
 import { VoucherCategory } from '@/modules/orders/enums/voucher-category.enum.js';
-import { UserVoucherStatus } from '@/modules/orders/enums/user-voucher-status.enum.js';
 import {
   VoucherCalculatorService,
   CartItemInput,
@@ -63,7 +62,10 @@ export class EvaluateVoucherSelectionUseCase {
     this.ruleEvaluator = ruleEvaluator ?? new VoucherRuleEvaluatorService(voucherRepo);
   }
 
-  async execute(input: EvaluateVoucherSelectionInput): Promise<EvaluateVoucherSelectionOutput> {
+  async execute(
+    input: EvaluateVoucherSelectionInput,
+    checkout?: { loadTier: () => Promise<string> },
+  ): Promise<EvaluateVoucherSelectionOutput> {
     const voucherMap = new Map<string, Voucher>();
 
     if (input.selectedVoucherIds && input.selectedVoucherIds.length > 0) {
@@ -91,8 +93,7 @@ export class EvaluateVoucherSelectionUseCase {
       }
     }
 
-    // Also inspect user's AVAILABLE wallet vouchers if none specified? No — evaluate exact selected set
-    const ctx = await this.ruleEvaluator.enrichContext({
+    const base = {
       customerId: input.customerId,
       restaurantId: input.restaurantId,
       subtotal: Number(input.subtotal || 0),
@@ -102,18 +103,10 @@ export class EvaluateVoucherSelectionUseCase {
       deliveryLat: input.deliveryLat,
       deliveryLng: input.deliveryLng,
       deliveryAddress: input.deliveryAddress,
-    });
-
-    // Build map of user's owned wallet voucher statuses for COLLECTIBLE enforcement if needed
-    const userWalletMap = new Map<string, UserVoucherStatus>();
-    if (input.customerId && typeof this.voucherRepo.getUserVouchers === 'function') {
-      const userVouchers = await this.voucherRepo.getUserVouchers(input.customerId);
-      for (const uv of userVouchers) {
-        if (!userWalletMap.has(uv.voucher_id) || uv.status === UserVoucherStatus.AVAILABLE) {
-          userWalletMap.set(uv.voucher_id, uv.status);
-        }
-      }
-    }
+    };
+    const ctx = checkout
+      ? await this.ruleEvaluator.checkoutContext(base, voucherMap.values(), checkout.loadTier)
+      : await this.ruleEvaluator.enrichContext(base);
 
     const vouchersByCategory: Partial<
       Record<VoucherCategory, { voucher: Voucher; qualifyingSubtotal?: number }>

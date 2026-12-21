@@ -55,6 +55,7 @@ Các controller [người dùng](../../../backend/apps/user-service/src/modules/
 | GET | `/internal/users/:id/addresses` | UUID tài khoản | 200 danh sách địa chỉ |
 | GET | `/internal/users/:id/default-address` | UUID tài khoản | 200 địa chỉ mặc định hoặc địa chỉ đầu tiên, 404 nếu trống |
 | POST | `/internal/loyalty/burn`, `/internal/loyalty/earn`, `/internal/loyalty/refund` | [Dữ liệu theo loại giao dịch](../../../backend/apps/user-service/src/modules/loyalty/dtos/) | 201 kết quả trừ, cộng hoặc hoàn điểm |
+| GET | `/internal/loyalty/checkout/:userId` | UUID khách | 200 số dư và hạng cho [báo giá](order-service.md). [Truy vấn](../../../backend/apps/user-service/src/modules/loyalty/usecases/get-checkout-loyalty.usecase.ts) trả 0 và BRONZE nếu chưa có ví, không tạo ví. [Test](../../../backend/apps/user-service/src/modules/loyalty/tests/get-checkout-loyalty.spec.ts) |
 | GET | `/internal/loyalty/wallet/:userId` | userId | 200 ví, tiến độ hạng và giao dịch |
 
 ## Nơi lưu dữ liệu và phạm vi kiểm thử

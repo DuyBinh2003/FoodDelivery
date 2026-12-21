@@ -7,7 +7,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "build": "nest build && node scripts/resolve-aliases.js",
+    "build": "nest build --all && npm run resolve-aliases",
     "resolve-aliases": "node scripts/resolve-aliases.js",
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
@@ -22,7 +22,8 @@
     "start:ai": "nest start ai-service --watch --exec \"tsc-alias -p tsconfig.json --dir dist/libs && tsc-alias -p apps/ai-service/tsconfig.json --dir dist/apps/ai-service && node\"",
     "start:all": "concurrently \"npm run start:user\" \"npm run start:admin\" \"npm run start:restaurant\" \"npm run start:order\" \"npm run start:delivery\" \"npm run start:search\" \"npm run start:payment\" \"npm run start:ai\"",
     "start:prod": "node dist/main",
-    "lint": "oxlint apps/ libs/ test/ && node scripts/check-imports.js",
+    "lint": "oxlint --deny-warnings apps/ libs/ test/ && node scripts/check-imports.js",
+    "typecheck": "node scripts/typecheck.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",

@@ -70,6 +70,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
           errorCode = 'VALIDATION_ERROR';
         } else if (typeof resObj.message === 'string') {
           message = resObj.message;
+          if (status === HttpStatus.UNPROCESSABLE_ENTITY && Array.isArray(resObj.errors)) {
+            errors = resObj.errors;
+          }
         } else {
           message = exception.message;
         }

@@ -24,6 +24,8 @@ export interface RuleEvaluationContext {
   userOrderCount?: number;
   daysSinceLastOrder?: number | null;
   loyaltyTier?: string;
+  requireLocation?: boolean;
+  hasPriorOrder?: boolean;
 }
 
 export interface VoucherEvaluationResult {
@@ -52,6 +54,27 @@ export class VoucherRuleEvaluatorService {
     @Optional() @Inject(OrderReadRepository) private readonly orderReadRepo?: OrderReadRepository,
     @Optional() @Inject(ConfigService) private readonly configService?: ConfigService,
   ) {}
+
+  // Checkout reads only data required by the selected rules. Never call the wallet initializer here.
+  async checkoutContext(
+    base: RuleEvaluationContext, vouchers: Iterable<Voucher>, loadTier: () => Promise<string>,
+  ): Promise<RuleEvaluationContext> {
+    const ctx: RuleEvaluationContext = { ...base, currentTime: new Date(), requireLocation: true };
+    const segments = Array.from(vouchers)
+      .flatMap((voucher) => voucher.rules ?? [])
+      .filter((rule) => rule.rule_type === RuleType.USER_SEGMENT)
+      .map((rule) => rule.rule_payload);
+    if (segments.some((payload) => ['FIRST_ORDER', 'CHURN_USER'].includes(String(payload.segment).toUpperCase()))) {
+      if (!ctx.customerId || !this.orderReadRepo) throw new Error('Order history unavailable');
+      const lastOrder = await this.orderReadRepo.findLastOrderDate(ctx.customerId);
+      ctx.hasPriorOrder = lastOrder !== null;
+      ctx.daysSinceLastOrder = lastOrder === null ? null : Math.floor((Date.now() - lastOrder.getTime()) / 86_400_000);
+    }
+    if (segments.some((payload) => Array.isArray(payload.tiers) && payload.tiers.length > 0)) {
+      ctx.loyaltyTier = await loadTier();
+    }
+    return ctx;
+  }
 
   /**
    * Làm giàu ngữ cảnh đánh giá từ DB & User Service nếu caller chưa truyền sẵn.
@@ -238,7 +261,7 @@ export class VoucherRuleEvaluatorService {
           : undefined;
 
         if (segment === 'FIRST_ORDER') {
-          if ((ctx.userOrderCount ?? 0) > 0) {
+          if (ctx.hasPriorOrder ?? ((ctx.userOrderCount ?? 0) > 0)) {
             return {
               eligible: false,
               rejectionReason: rule.error_message || 'Chỉ áp dụng cho khách hàng đặt đơn đầu tiên',
@@ -361,6 +384,11 @@ export class VoucherRuleEvaluatorService {
         const allowedAreas = Array.isArray(payload.allowed_areas)
           ? (payload.allowed_areas as string[]).map((a) => String(a).toLowerCase())
           : undefined;
+
+        if (ctx.requireLocation && maxRadiusKm !== undefined &&
+          (centerLat === undefined || centerLng === undefined || ctx.deliveryLat === undefined || ctx.deliveryLng === undefined)) {
+          return { eligible: false, rejectionReason: 'Cần tọa độ giao hàng để kiểm tra phạm vi áp dụng mã.' };
+        }
 
         if (
           maxRadiusKm !== undefined &&

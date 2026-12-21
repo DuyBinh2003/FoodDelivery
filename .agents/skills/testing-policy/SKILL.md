@@ -23,6 +23,8 @@ Tài liệu này định nghĩa các quy tắc và quy chuẩn bắt buộc dàn
      - 🔴 **Error / Rejection Flow**: Không có quyền (Forbidden), sai trạng thái (Inactive / Offline), không tìm thấy (NotFound), trùng lặp/xung đột (Conflict).
 4. **Hermetic & Fast (Cô lập & Tốc độ cao)**:
    - Unit test nghiệp vụ sử dụng **Vitest** và mock toàn bộ I/O bên ngoài (DB repositories, Redis, SQS/SNS, external fetch).
+   - Frontend dùng Vitest cho test mới tại `frontend/src/features/<module>/tests/*.spec.ts` hoặc `.spec.tsx`. Giữ test Node cũ trong `.test.ts` tới khi chuyển từng nghiệp vụ. Khi chuyển, đối chiếu đủ các tình huống trước khi gỡ bản cũ.
+   - Chạy `npm test` trong đúng ứng dụng. Xem [phạm vi chạy và cách phát hiện test bị bỏ sót](../../../docs/engineering/testing/README.md).
    - Test phải chạy độc lập, không phụ thuộc vào việc các container Docker (DB, Redis, LocalStack) đang bật hay tắt.
 
 ---
@@ -175,5 +177,5 @@ Trước khi Agent tuyên bố hoàn thành task hoặc tạo Walkthrough, bắt
 - [ ] **3. Đủ 3 nhánh**: Có test case cho Happy Path, Edge Case và Error/Rejection Flow.
 - [ ] **4. Sử dụng Vitest**: Dùng `describe`, `it`, `expect`, `vi` từ `'vitest'` (không import từ jest).
 - [ ] **5. Không dùng `any`**: Định nghĩa type rõ ràng hoặc ép kiểu an toàn khi mock.
-- [ ] **6. Kiểm tra từng ứng dụng bị tác động** theo [AGENTS.md](../../../AGENTS.md). Từ thư mục ứng dụng tương ứng (`backend/` hoặc `frontend/`), lần lượt chạy `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`. Không chấp nhận lỗi, cảnh báo lint hoặc test thất bại.
+- [ ] **6. Kiểm tra từng ứng dụng bị tác động** theo [AGENTS.md](../../../AGENTS.md). Từ thư mục ứng dụng tương ứng (`backend/` hoặc `frontend/`), lần lượt chạy `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. Không chấp nhận lỗi, cảnh báo lint hoặc test thất bại.
 - [ ] **7. Kiểm tra bộ test thực chạy.** Đối chiếu cấu hình runner với đuôi file, ghi số test và bộ bị bỏ sót. Chạy riêng một file không thay thế chạy toàn bộ bộ test.

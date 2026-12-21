@@ -40,6 +40,13 @@ export interface StackedDiscountResult {
   final_total_amount: number;
 }
 
+export const MIN_REDEMPTION_POINTS = 100;
+const VND_PER_POINT = 10;
+
+export function foodPointsLimit(foodAfterDiscounts: number): number {
+  return Math.floor(foodAfterDiscounts * 0.5 / VND_PER_POINT);
+}
+
 const FOOD_STACK_ORDER: readonly VoucherCategory[] = [
   VoucherCategory.MERCHANT_DISCOUNT,
   VoucherCategory.PLATFORM_DISCOUNT,
@@ -181,16 +188,10 @@ export class VoucherCalculatorService {
     }
 
     // 2. Loyalty points applied on remaining food subtotal (max 50% of remaining food subtotal)
-    let pointsUsed = 0;
-    let pointsDiscount = 0;
-    if (pointsToUse >= 100 && remainingSubtotal > 0) {
-      const maxPointsDiscount = Math.floor(remainingSubtotal * 0.5);
-      const requestedDiscount = pointsToUse * 10;
-      pointsDiscount = Math.min(requestedDiscount, maxPointsDiscount);
-      pointsUsed = Math.floor(pointsDiscount / 10);
-      pointsDiscount = pointsUsed * 10;
-      remainingSubtotal = Math.max(0, remainingSubtotal - pointsDiscount);
-    }
+    const eligiblePoints = Math.min(Math.floor(pointsToUse), foodPointsLimit(remainingSubtotal));
+    const pointsUsed = eligiblePoints >= MIN_REDEMPTION_POINTS ? eligiblePoints : 0;
+    const pointsDiscount = pointsUsed * VND_PER_POINT;
+    remainingSubtotal -= pointsDiscount;
 
     // 3. Free shipping voucher applied on delivery fee
     const shipEntry = vouchersByCategory[VoucherCategory.FREE_SHIPPING];

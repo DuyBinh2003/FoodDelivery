@@ -29,17 +29,12 @@ function monorepoPathResolverPlugin(): Plugin {
         const sub = source.replace('@/events/', '');
         return resolveWithExtension(path.resolve(import.meta.dirname, 'libs/events/src', sub));
       }
-      if (source.startsWith('@/')) {
+      if (source.startsWith('@/') && importer) {
         const sub = source.replace('@/', '');
-        if (importer) {
-          if (importer.includes('frontend')) {
-            return resolveWithExtension(path.resolve(import.meta.dirname, '../frontend/src', sub));
-          }
-          const match = importer.match(/[\\/]apps[\\/]([^\\/]+)/);
-          if (match) {
-            const appName = match[1];
-            return resolveWithExtension(path.resolve(import.meta.dirname, 'apps', appName, 'src', sub));
-          }
+        const match = importer.match(/[\\/]apps[\\/]([^\\/]+)/);
+        if (match) {
+          const appName = match[1];
+          return resolveWithExtension(path.resolve(import.meta.dirname, 'apps', appName, 'src', sub));
         }
       }
       return null;
@@ -51,9 +46,8 @@ export default defineConfig({
   plugins: [monorepoPathResolverPlugin()],
   test: {
     globals: true,
-    root: './',
-    include: ['**/*.spec.ts', '**/*.test.ts', '../frontend/src/features/ai-chat/tests/**/*.spec.ts'],
-    passWithNoTests: true,
+    root: import.meta.dirname,
+    include: ['**/*.spec.ts', '**/*.test.ts'],
   },
 });
 

@@ -89,6 +89,7 @@ export interface ErrorResponseBody {
 - **`HttpException` chuẩn**:
   - Giữ nguyên `statusCode` (400, 401, 403, 404, 409,...).
   - Trích xuất thông điệp từ `response`. Nếu là lỗi từ `ValidationPipe` (mảng thông điệp validate), gán `errorCode = 'VALIDATION_ERROR'`, gộp mảng `message` và gán danh sách vào `errors`.
+  - Với HTTP 422 có `message` dạng chuỗi, mảng `errors` do ứng dụng cung cấp được chuyển tới client. Chỉ đưa thông tin công khai cần để sửa yêu cầu vào mảng này, chẳng hạn chỉ số dòng và mã món trong [báo giá](../services/order-service.md).
 - **Ngoại lệ không kiểm soát (`Error`, `QueryFailedError`)**:
   - `statusCode`: 500 (`INTERNAL_SERVER_ERROR`).
   - `errorCode`: `'UNHANDLED_EXCEPTION'`.

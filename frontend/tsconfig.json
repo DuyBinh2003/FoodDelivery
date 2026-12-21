@@ -20,8 +20,7 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"],
-      "vitest": ["../backend/node_modules/vitest"]
+      "@/*": ["./src/*"]
     }
   },
   "include": [

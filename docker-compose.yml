@@ -252,6 +252,7 @@ services:
     environment:
       - PORT=4004
       - ORDER_SERVICE_PORT=4004
+      - ADMIN_SERVICE_URL=http://admin-service:4002
       - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:-password}@db:5432/food_delivery
       - REDIS_HOST=redis
       - REDIS_URL=redis://redis:6379

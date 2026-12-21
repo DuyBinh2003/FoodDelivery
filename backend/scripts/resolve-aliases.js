@@ -1,28 +1,23 @@
-import { execSync } from 'child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { replaceTscAliasPaths } from 'tsc-alias';
 
-const services = [
-  'user-service',
-  'admin-service',
-  'restaurant-service',
-  'order-service',
-  'delivery-service',
-  'search-service',
-  'payment-service',
-  'ai-service',
-];
+const nestConfig = JSON.parse(readFileSync('nest-cli.json', 'utf8'));
+const services = Object.entries(nestConfig.projects).filter(([, project]) => project.type === 'application');
+
+if (services.length === 0) {
+  throw new Error('No Nest applications found in nest-cli.json.');
+}
 
 console.log('Resolving aliases for shared libs...');
-execSync(
-  'npx tsc-alias -p tsconfig.json --dir dist/libs',
-  { stdio: 'inherit' }
-);
+await replaceTscAliasPaths({ configFile: 'tsconfig.json', outDir: 'dist/libs' });
 
-for (const service of services) {
-  console.log(`Resolving aliases for ${service}...`);
-  execSync(
-    `npx tsc-alias -p apps/${service}/tsconfig.json --dir dist/apps/${service}`,
-    { stdio: 'inherit' }
-  );
+for (const [name, project] of services) {
+  console.log(`Resolving aliases for ${name}...`);
+  await replaceTscAliasPaths({
+    configFile: project.compilerOptions.tsConfigPath,
+    outDir: join('dist', project.root),
+  });
 }
 
 console.log('All aliases resolved successfully.');

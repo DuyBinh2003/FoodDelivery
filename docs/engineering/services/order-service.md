@@ -54,6 +54,7 @@ Sơ đồ thể hiện nhánh thành công của [checkout](../../../frontend/sr
 
 | Endpoint | Method | Auth Guard | Mô tả | Request Body / Query | Mã phản hồi |
 | :--- | :---: | :---: | :--- | :--- | :---: |
+| `/orders/checkout-quote` | `POST` | `JwtAuthGuard` | Xem trước số tiền theo lựa chọn hiện hành | `CheckoutQuoteDto` | `200`, `400`, `401`, `422`, `503` |
 | `/orders/validate-cart` | `POST` | Public | Kiểm tra và tính tổng tiền giỏ hàng | `ValidateCartDto` | `201`, `400` |
 | `/orders` | `POST` | `JwtAuthGuard` | Lưu đơn vào Redis, phát sự kiện SQS và trả số tiền | `CreateOrderDto` | `201`, `400`, `401` |
 | `/orders/history/me` | `GET` | `JwtAuthGuard` | Xem lịch sử đơn hàng (Hợp nhất đơn đang chạy từ Redis & quá khứ từ DB) | Không | `200`, `401` |
@@ -86,6 +87,40 @@ Sơ đồ thể hiện nhánh thành công của [checkout](../../../frontend/sr
 | `/orders/upload` | `POST` | `JwtAuthGuard` | Tải ảnh chụp món ăn đánh giá lên LocalStack S3 (Bucket: `food-delivery-assets`, Folder: `reviews/`) | Multipart File (`file`), giới hạn 5MB (JPEG, PNG, WEBP) | `201`, `400`, `401` |
 | `/orders/restaurants/:restaurantId/reviews` | `GET` | Public | Lấy danh sách đánh giá của nhà hàng kèm phân bổ số sao (1-5 sao) | Query `page`, `limit` | `200`, `400` |
 | `/orders` | `GET` | `JwtAuthGuard` + `RolesGuard` (`ADMIN`) | Quản trị viên tra cứu danh sách đơn với bộ lọc & phân trang | `QueryOrdersDto` (`page`, `limit`, `status`,...) | `200`, `401`, `403` |
+
+### Xem trước số tiền
+
+`POST /orders/checkout-quote` yêu cầu JWT. [Controller](../../../backend/apps/order-service/src/modules/orders/checkout-quote.controller.ts) lấy khách từ phiên đăng nhập. [DTO](../../../backend/apps/order-service/src/modules/orders/dto/checkout-quote.dto.ts) nhận `restaurant_id`, `delivery_address`, `payment_method` và ít nhất một dòng `items`. Mỗi dòng có `menu_item_id`, `quantity` và có thể có `selected_modifiers` gồm các cặp `group_id`, `choice_id`. Có thể gửi `voucher_ids`, `points_to_use` và cặp `delivery_lat`, `delivery_lng`. Mã giới hạn bán kính cần tọa độ. Gửi giá, phí hay danh tính khách trong body sẽ bị từ chối.
+
+[Use case](../../../backend/apps/order-service/src/modules/orders/usecases/checkout-quote.usecase.ts) dùng [các nguồn chỉ đọc](../../../backend/apps/order-service/src/modules/orders/services/checkout-sources.service.ts) với thời hạn 3 giây mỗi lần gọi. [Restaurant](restaurant-service.md) cung cấp cả tên danh mục để kiểm tra mã theo nhóm món. Với mã cho khách mới hoặc quay lại, [Order](../../../backend/apps/order-service/src/modules/orders/repositories/order.read.repository.ts) chỉ lấy thời điểm của đơn gần nhất chưa bị hủy trong cơ sở dữ liệu. Cấu hình `RESTAURANT_SERVICE_URL`, `ADMIN_SERVICE_URL`, `USER_SERVICE_URL` trỏ thẳng tới service tương ứng.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant O as Order
+  participant R as Restaurant
+  participant A as Admin
+  participant U as User
+  C->>O: Lựa chọn và số điểm muốn dùng
+  par Kiểm tra thực đơn
+    O->>R: Giờ bán, sau đó lấy thực đơn khi quán mở
+  and Lấy phí
+    O->>A: Phí giao hiện hành
+  end
+  O->>O: Tính tiền từng dòng theo mã món và tùy chọn
+  opt Cần số dư hoặc mã có điều kiện hạng
+    O->>U: Đọc điểm và hạng một lần
+  end
+  O->>O: Kiểm tra đúng các mã đã chọn và tính điểm
+  O-->>C: Chi tiết báo giá hoặc lý do chưa thể tính
+```
+
+- **200** trả `items` theo thứ tự yêu cầu, `unit_price` gồm tùy chọn, `line_total` gồm số lượng. Từ `subtotal` trừ `food_discount_amount` và `points_discount` được `final_subtotal`. Từ `delivery_fee` trừ `shipping_discount_amount` được `final_delivery_fee`. Cộng hai khoản cuối được `total_amount` theo đồng. Đối chiếu `selected_vouchers`, `points_requested`, `points_used` và `points_adjustment` (null nếu không đổi).
+- **400** cho đầu vào sai, **401** khi chưa xác thực. **422** cho quán đóng, món, tùy chọn, mã không còn hợp lệ hoặc tổng vượt giới hạn. Đọc `errorCode` và `errors[0]`. Với lỗi dòng, `item_index` bắt đầu từ 0 và đi kèm `menu_item_id`. Với lỗi mã, dùng `voucher_id`.
+- **503** khi chưa xác minh được dữ liệu. Phân biệt `RESTAURANT_UNAVAILABLE`, `MENU_UNAVAILABLE`, `FEE_UNAVAILABLE`, `LOYALTY_UNAVAILABLE` và `VOUCHER_CHECK_FAILED`. Không dùng số tiền cũ thay thế.
+- Phản hồi có `Cache-Control: no-store` khi thành công. Không tạo đơn, mở ví, trừ điểm hay giữ mã. [Trang checkout](../../../frontend/src/app/checkout/page.tsx) và `POST /orders` hiện vẫn đi theo luồng riêng ở mục 1.
+
+Kiểm tra [giá và tùy chọn](../../../backend/apps/order-service/src/modules/orders/tests/checkout-menu.spec.ts), [ưu đãi và lỗi nguồn](../../../backend/apps/order-service/src/modules/orders/tests/checkout-quote.spec.ts), [JWT, DTO và lỗi HTTP](../../../backend/apps/order-service/src/modules/orders/tests/checkout-quote-http.spec.ts), [phí Admin](admin-service.md) và [điểm User](user-service.md).
 
 ### Lời gọi nội bộ
 

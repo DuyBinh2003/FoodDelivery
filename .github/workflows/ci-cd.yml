@@ -2,8 +2,8 @@ name: "⚠️ Legacy CI/CD Pipeline (Deprecated)"
 
 # File này được giữ lại để tương thích ngược.
 # Pipeline thực tế đã được tách thành 4 files riêng biệt:
-#   - ci-backend.yml  : CI cho Backend (lint, test, build)
-#   - ci-frontend.yml : CI cho Frontend (lint, build)
+#   - ci-backend.yml  : CI cho Backend (lint, typecheck, test, build)
+#   - ci-frontend.yml : CI cho Frontend (lint, typecheck, test, build)
 #   - cd-staging.yml  : CD deploy lên Staging (branch develop)
 #   - cd-production.yml : CD deploy lên Production (branch main)
 
@@ -26,6 +26,6 @@ jobs:
           echo ""
           echo "Các workflow mới:"
           echo "  - ci-backend.yml   → Lint, TypeCheck, Test, Build backend"
-          echo "  - ci-frontend.yml  → Lint, Build frontend"
+          echo "  - ci-frontend.yml  → Lint, TypeCheck, Test, Build frontend"
           echo "  - cd-staging.yml   → Auto-deploy khi push vào branch 'develop'"
           echo "  - cd-production.yml → Auto-deploy khi push vào branch 'main'"

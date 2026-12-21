@@ -17,7 +17,7 @@ flowchart TD
     GH -->|Pull Request| CI_ONLY[🔍 CI Only]
 
     CI_ONLY --> CI_BE[Backend CI\nLint + TypeCheck\n+ Test + Build]
-    CI_ONLY --> CI_FE[Frontend CI\nLint + Build]
+    CI_ONLY --> CI_FE[Frontend CI\nLint + TypeCheck\n+ Test + Build]
 
     STAG_PIPE --> CI_BE_S[✅ Backend CI Gate]
     STAG_PIPE --> CI_FE_S[✅ Frontend CI Gate]
@@ -47,21 +47,9 @@ flowchart TD
 | `.github/workflows/ci-backend.yml` | Push/PR vào `main`, `develop` (backend/**) | Backend quality gate |
 | `.github/workflows/ci-frontend.yml` | Push/PR vào `main`, `develop` (frontend/**) | Frontend quality gate |
 
-### Backend CI Gate (4 bước bắt buộc)
+### Kiểm tra trước khi triển khai
 
-```
-1. 🧹 Lint        → oxlint apps/ libs/ && node scripts/check-imports.js (0 warnings/errors)
-2. 🔎 TypeCheck   → tsc --noEmit (0 errors)
-3. 🧪 Unit Tests  → vitest run (100% pass)
-4. 🏗️ Build Check → nest build (thành công)
-```
-
-### Frontend CI Gate (2 bước)
-
-```
-1. 🧹 Lint   → eslint (0 warnings/errors)
-2. 🏗️ Build  → next build (thành công)
-```
+Trong thư mục ứng dụng bị tác động, chạy lần lượt `npm run lint`, `npm run typecheck`, `npm test` và `npm run build`. Đối chiếu [phạm vi của từng bước](../engineering/testing/README.md) và kết quả của workflow tương ứng trước khi triển khai.
 
 > **Quan trọng**: CD pipeline sẽ **KHÔNG** chạy nếu bất kỳ bước CI nào thất bại.
 
@@ -276,20 +264,22 @@ Tương tự Staging nhưng dùng prefix `PROD_`.
 
 ```bash
 # Chạy local để xem lỗi
-cd backend && npm run lint
-cd frontend && npm run lint
+npm --prefix backend run lint
+npm --prefix frontend run lint
 ```
 
 ### ❌ CI thất bại — Lỗi TypeScript
 
 ```bash
-cd backend && npx tsc --noEmit
+npm --prefix backend run typecheck
+npm --prefix frontend run typecheck
 ```
 
 ### ❌ CI thất bại — Test fail
 
 ```bash
-cd backend && npm test
+npm --prefix backend test
+npm --prefix frontend test
 ```
 
 ### ❌ Docker build thất bại

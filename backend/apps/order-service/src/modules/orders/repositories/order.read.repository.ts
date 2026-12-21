@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { Order } from '@/modules/orders/entities/order.entity.js';
+import { Not, Repository } from 'typeorm';
+import { Order, OrderStatus } from '@/modules/orders/entities/order.entity.js';
 import { OrderReview } from '@/modules/orders/entities/order-review.entity.js';
 import { QueryOrdersDto } from '@/modules/orders/dto/query-orders.dto.js';
 
@@ -19,6 +19,15 @@ export class OrderReadRepository {
       where: { id, is_deleted: false },
       relations: { items: true, review: true },
     });
+  }
+
+  async findLastOrderDate(customerId: string): Promise<Date | null> {
+    const latest = await this.orderRepo.findOne({
+      select: { created_at: true },
+      where: { customer_id: customerId, is_deleted: false, status: Not(OrderStatus.CANCELLED) },
+      order: { created_at: 'DESC' },
+    });
+    return latest ? latest.created_at : null;
   }
 
   async findHistoryByCustomerId(customerId: string): Promise<Order[]> {

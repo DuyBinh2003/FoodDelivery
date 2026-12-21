@@ -36,6 +36,7 @@ export default () => ({
     publicUrlPrefix: process.env.S3_PUBLIC_URL_PREFIX || 'http://localhost:4566/food-delivery-assets',
   },
   services: {
+    adminUrl: process.env.ADMIN_SERVICE_URL,
     orderUrl: process.env.ORDER_SERVICE_URL,
     restaurantUrl: process.env.RESTAURANT_SERVICE_URL,
     deliveryUrl: process.env.DELIVERY_SERVICE_URL,
