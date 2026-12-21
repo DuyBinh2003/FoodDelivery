@@ -9,10 +9,12 @@ Dựa vào bước gần nhất để xác định ai cần hành động tiếp
 | Chờ tiếp nhận | [Nhà hàng](../restaurant/README.md) | Quán đã nhận đơn chưa? |
 | Đã nhận, đang chế biến | Nhà hàng | Món đã sẵn sàng để lấy chưa? |
 | Sẵn sàng bàn giao | Quán và [tài xế](../delivery/README.md) | Tài xế đã nhận món chưa? |
-| Đang giao | Tài xế | Đã giao cho người nhận chưa? |
+| Đang giao | Tài xế đã xác nhận lấy món | Đã giao cho người nhận chưa? |
 | Hoàn tất | Khách và đội hỗ trợ | Có cần [kiểm tra sự cố](../customer-support/README.md) không? |
 
-**Trường hợp dễ nhầm.** Quán báo món sẵn sàng chưa có nghĩa là tài xế đã lấy món. Khi có [yêu cầu hủy](cancellation.md), cần xác định đúng mốc hiện tại.
+**Trường hợp dễ nhầm.** Quán có thể vẫn đang nấu khi [tài xế nhận chuyến](../delivery/README.md). Khách thấy đã có tài xế và vẫn theo dõi được tiến độ chuẩn bị. Chỉ chuyển sang “Đang giao” khi tài xế xác nhận đã lấy món. Khi có [yêu cầu hủy](cancellation.md), cần xác định đúng mốc hiện tại.
+
+Với đơn [trả tiền mặt](../payment/README.md), kiểm tra cả kết quả thu tiền trước khi hoàn tất. Sau đó khách có thể [đánh giá đơn](history.md).
 
 ## Dành cho dev
 

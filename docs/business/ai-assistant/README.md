@@ -8,4 +8,4 @@ Khách có thể diễn đạt nhu cầu ăn uống bằng lời để tìm gợ
 
 ## Dành cho dev
 
-[Các dịch vụ](../../engineering/services/README.md) · [Dịch vụ chat](../../../backend/apps/ai-service/src/modules/chat/services/chat.service.ts) · [Xử lý truy vấn](../../../ai-python/main.py) · [Test chat](../../../backend/apps/ai-service/src/modules/chat/tests/chat.service.spec.ts)
+[AI Service và Python](../../engineering/services/ai-service.md) · [Dịch vụ chat](../../../backend/apps/ai-service/src/modules/chat/services/chat.service.ts) · [Xử lý truy vấn](../../../ai-python/main.py) · [Test chat](../../../backend/apps/ai-service/src/modules/chat/tests/chat.service.spec.ts)

@@ -1,83 +1,40 @@
-# Luồng Đăng Ký Nhà Hàng (Restaurant Registration Flow)
+# Từ đơn mở quán đến bản ghi nhà hàng
 
-Tài liệu này mô tả chi tiết luồng xử lý từ khi một người dùng (`User`) gửi yêu cầu đăng ký mở nhà hàng, cho đến khi quản trị viên (`Admin`) nhận được thông báo theo thời gian thực (realtime).
+[Quy tắc tài khoản và đối tác](../../../business/account/partners.md) · [User Service](../../services/user-service.md) · [Cổng quản trị](../admin/admin-portal.md) · [Quản lý quán](merchant-partner-portal.md)
 
-## 1. Mô tả Quy trình (Flow Description)
-
-Quy trình bao gồm 3 tác nhân chính: **User**, **Hệ thống (Backend & AWS LocalStack)**, và **Admin**.
-
-1. **Phía User (Người dùng đăng ký)**
-   - User đăng nhập vào hệ thống.
-   - User vào trang Đăng ký Nhà hàng (`/register/restaurant`), điền form (Tên, Địa chỉ, Số điện thoại) và nhấn Submit.
-   - Frontend gửi HTTP POST request `POST /users/registrations` kèm theo `access_token` (Authorization Bearer).
-
-2. **Phía Backend (Users Module)**
-   - API Gateway / NestJS Controller xác thực Token của User qua `JwtAuthGuard`.
-   - `SubmitRegistrationUseCase` kiểm tra tính hợp lệ: đảm bảo User không có yêu cầu nào đang ở trạng thái `PENDING` (chống spam/trùng lặp).
-   - Lưu thông tin đăng ký vào database (`schema_user.t_registration_request`) với status là `PENDING`.
-   - Ngay lập tức Publish một event `RegistrationCreated` lên AWS SNS (Topic: `user-registration-events`).
-   - Trả về mã thành công `201 Created` cho Frontend. User nhìn thấy màn hình "Đăng ký thành công".
-
-3. **Phía Infrastructure (SNS & SQS)**
-   - AWS SNS nhận tin nhắn và broadcast tới tất cả các subscribers.
-   - SQS Queue (`admin-registration-queue`) đã đăng ký (subscribe) lắng nghe topic này sẽ lập tức đón được tin nhắn chứa dữ liệu đăng ký.
-
-4. **Phía Admin (Xử lý Realtime)**
-   - Tại Backend, `RegistrationSqsConsumer` (thuộc Admin Module) liên tục polling SQS Queue.
-   - Khi có tin nhắn tới, Consumer đọc và parse dữ liệu JSON.
-   - Thông qua `AdminGateway` (WebSockets - Socket.io), Backend phát (emit) sự kiện `new_registration` tới channel/room `admin_notifications`.
-   - Trình duyệt của Admin (nếu đang online) nhận được sự kiện qua kết nối WebSockets và lập tức cập nhật UI (hiện Toast Notification, tăng số lượng badge yêu cầu chờ duyệt, hoặc chèn dòng mới vào bảng) một cách realtime mà không cần F5 (refresh) trang.
-
----
-
-## 2. Sơ đồ Luồng Sequence (Sequence Diagram)
-
-Sơ đồ dưới đây minh họa chi tiết từng bước giao tiếp giữa các thành phần trong hệ thống:
+Từ [trang đăng ký](../../../../frontend/src/app/register/restaurant/page.tsx), [biểu mẫu](../../../../frontend/src/features/restaurant/components/register-restaurant/register-restaurant.tsx) kiểm tra tên quán, địa chỉ và số điện thoại. [Client](../../../../frontend/src/features/restaurant/api/index.ts) gửi `type = RESTAURANT` và `payload` của tài khoản đăng nhập. Sau khi nộp, form yêu cầu đọc lại hồ sơ người dùng.
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    
-    actor U as User
-    participant FE as Frontend (Next.js)
-    participant BU as Backend (Users Module)
-    participant DB as Database (PostgreSQL)
-    participant SNS as AWS SNS
-    participant SQS as AWS SQS
-    participant BA as Backend (Admin Module)
-    participant WS as AdminGateway (WebSockets)
-    actor A as Admin
-
-    %% User Flow
-    U->>FE: Điền form & Click "Gửi đăng ký"
-    FE->>BU: POST /users/registrations (Token + Payload)
-    
-    BU->>DB: Check yêu cầu PENDING (findPendingByUserId)
-    DB-->>BU: Return null (Hợp lệ)
-    
-    BU->>DB: Lưu yêu cầu mới (INSERT)
-    DB-->>BU: Trả về record ID
-    
-    BU->>SNS: Publish Event `RegistrationCreated`
-    BU-->>FE: Return 201 Created
-    FE-->>U: Hiển thị "Đăng ký thành công"
-
-    %% Infrastructure Flow
-    SNS->>SQS: Đẩy Event vào SQS Queue
-
-    %% Admin Flow
-    loop Polling Background Task
-        BA->>SQS: Lấy tin nhắn (ReceiveMessage)
+  autonumber
+  participant Web as Trình duyệt
+  participant U as User Service
+  participant A as Admin Service
+  participant R as Restaurant Service
+  Web->>U: POST /users/registrations
+  U-->>Web: Hồ sơ PENDING hoặc lỗi trùng 409
+  opt Quản trị viên duyệt hồ sơ đang chờ
+    A->>U: POST /internal/registrations/:id/review
+    U->>U: Lưu APPROVED
+    U->>R: POST /internal/restaurants/from-registration
+    alt Tạo được quán
+      R-->>U: Bản ghi quán gắn với chủ
+    else Không nhận được phản hồi thành công
+      U->>U: Ghi lỗi, giữ kết quả xét duyệt
     end
-    
-    SQS-->>BA: Trả về tin nhắn `RegistrationCreated`
-    BA->>BA: Parse tin nhắn, log thành công
-    BA->>WS: Gọi emit('new_registration', data)
-    WS-->>A: Realtime Push Notification (Socket.io)
-    A->>A: Admin UI cập nhật danh sách chờ duyệt tức thì
+    U-->>Web: registration_result
+    U-->>A: Kết quả xét duyệt
+    Web->>U: GET /users/profile
+    U->>R: GET /internal/restaurants/by-owner/:ownerId
+  end
 ```
 
-## 3. Các điểm lưu ý về kỹ thuật (Technical Notes)
-- Kiến trúc **Event-Driven**: Đảm bảo Users Module và Admin Module hoạt động tách biệt (Decoupled). Users Module không cần biết ai xử lý yêu cầu, nó chỉ làm nhiệm vụ Publish event.
-- **Idempotency**: Ngăn chặn 1 user gửi spam nhiều yêu cầu đăng ký bằng cách check `PENDING` ở database level và handle lỗi HTTP 409 Conflict ở Frontend.
-- **Realtime**: WebSockets cho phép trải nghiệm liền mạch cho hệ thống Backend Dashboard, giúp Admin phản ứng ngay lập tức với các yêu cầu mở nhà hàng mới.
+## Đọc hai kết quả độc lập
+
+- [Quyết định xét duyệt](../../../../backend/apps/user-service/src/modules/users/users.internal.controller.ts) ghi trạng thái và lời nhắn trên hồ sơ. Nhánh từ chối bỏ qua bước tạo quán. Khi duyệt, User Service gửi `owner_id` lấy từ `userId` của hồ sơ, tên quán và địa chỉ. Số điện thoại cùng mô tả trên form không đi theo lời gọi tạo quán này.
+- [Restaurant Service](../../../../backend/apps/restaurant-service/src/modules/restaurants/restaurants.internal.controller.ts) tạo bản ghi với `verification_status = APPROVED` và `is_active = true`. Truy vấn theo chủ lọc quán chưa xóa, không lọc theo tình trạng đang mở cửa.
+- [User Socket Provider](../../../../frontend/src/components/providers/user-socket-provider.tsx) nhận kết quả rồi đọc lại [profile](../../../../backend/apps/user-service/src/modules/users/users.controller.ts). `restaurantRegistrationStatus` ưu tiên hồ sơ đăng ký gần nhất. `hasRestaurant` phản ánh lần tra cứu quán có trả về bản ghi với id hay không.
+
+Khi `restaurantRegistrationStatus = APPROVED` nhưng `hasRestaurant = false`, đối chiếu id hồ sơ, id chủ và phản hồi tra quán trước khi kết luận thiếu dữ liệu. Lỗi đọc cũng có thể tạo ra tổ hợp này. Lệnh tạo quán và thao tác lưu quyết định chạy riêng. Chưa thấy bước tự thử lại hay kiểm tra quán theo chủ trong chính hàm `createFromRegistration`. Không dùng việc gửi lại quyết định làm cách kiểm tra.
+
+[Test phiên đăng nhập](../../../../backend/apps/user-service/src/modules/auth/tests/auth-refresh-token-rotation.spec.ts) và [test giờ bán](../../../../backend/apps/restaurant-service/src/modules/restaurants/tests/operating-hours.spec.ts) kiểm tra hai phần liên quan. Chúng chưa kiểm tra trường hợp duyệt thành công nhưng tạo quán thất bại.

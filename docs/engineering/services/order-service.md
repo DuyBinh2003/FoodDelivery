@@ -1,111 +1,73 @@
-# Order Service (Hạ Tầng & Đặc Tả Kỹ Thuật Đơn Hàng)
+# Order Service
 
-[Tra cứu nghiệp vụ](../../business/ordering/checkout.md) · [Danh mục dịch vụ](README.md)
+[Xác nhận đơn](../../business/ordering/checkout.md) · [Lịch sử và đánh giá](../../business/ordering/history.md) · [Giao hàng](../../business/delivery/README.md) · [Danh mục dịch vụ](README.md)
 
-Tài liệu đặc tả hạ tầng, mô hình kiến trúc, cơ sở dữ liệu, danh sách API và cơ chế tích hợp sự kiện của **Order Service** trong hệ sinh thái **Food Delivery**.
+Order Service ở cổng **4004** xử lý giỏ, đơn, ưu đãi, đánh giá và việc gán tài xế. [Delivery](driver-service.md) tìm tài xế và lưu bằng chứng. [Payment](payment-service.md) xử lý dòng tiền.
 
----
-
-## 1. Tổng Quan & Trách Nhiệm (Boundaries)
-
-Order Service là microservice trung tâm chịu trách nhiệm xử lý toàn bộ vòng đời của đơn hàng từ thời điểm người dùng kiểm tra giỏ hàng (Cart Validation), đặt đơn (Order Creation), chuyển đổi trạng thá- **Phạm vi nghiệp vụ**:
-  - Tiếp nhận và thẩm định đơn hàng của Khách hàng (Customer).
-  - Đệm chịu tải tiếp nhận đơn (Queue-Based Load Leveling) qua SQS FIFO để bảo vệ cơ sở dữ liệu.
-  - Quản lý trạng thái đơn hàng tạm thời (In-flight State) trên Redis Cache trong suốt quá trình luân chuyển.
-  - Quản lý máy trạng thái đơn hàng: `PENDING` ➔ `ACCEPTED` ➔ `COOKING` ➔ `READY_FOR_PICKUP` ➔ `DELIVERING` ➔ `COMPLETED` (hoặc `CANCELLED`).
-  - Phối hợp với nhà hàng (chế biến món linh hoạt không ép FIFO) và điều phối cuốc xe cho tài xế qua SNS Fanout.
-  - Trì hoãn ghi cơ sở dữ liệu (Deferred Persistence): Chỉ ghi nhận vĩnh viễn vào PostgreSQL `schema_order` khi đơn hàng hoàn tất (`COMPLETED`) hoặc hủy có phát sinh đối soát.
-  - Cung cấp số liệu thống kê nội bộ (Metrics) cho Admin Service.
-- **Thông số kết nối hạ tầng**:
-  - **Docker Container Name**: `fd_order_service`
-  - **Host Port**: `4004`
-  - **Container Port**: `4004`
-  - **Docker Network**: `fooddelivery_default`
-  - **API Gateway Routing**: `http://localhost:8080/api/orders/*` ➔ `http://order-service:4004/orders/*`
-  - **Internal Network**: Chặn toàn bộ truy cập từ internet vào các route `/internal/*` qua NGINX Gateway.
-
----
-
-## 2. Kiến Trúc Hạ Tầng & Công Nghệ (Infrastructure Stack)
+## 1. Từ giỏ tới thanh toán
 
 ```mermaid
-graph TD
-    Client["📱 Client (Customer / Driver / Admin)"] -->|HTTP /orders/*| GW["🚪 NGINX API Gateway (:8080)"]
-    AdminSvc["👑 Admin Service (:4002)"] -->|HTTP Internal /internal/*| OS
-    
-    subgraph "Order Service Container (:4004)"
-        GW -->|Reverse Proxy| OS["🛒 Order Service (NestJS Monorepo)"]
-        OS --> Controller["OrdersController & OrdersInternalController"]
-        Controller --> UseCases["Use Cases (Clean Architecture)"]
-        UseCases --> RedisRepo["OrderRedisRepository (In-flight State)"]
-        UseCases --> Repos["OrderReadRepository & OrderWriteRepository"]
-        UseCases --> SQS["SqsService (AWS SDK v3)"]
-    end
-
-    subgraph "Tầng Đệm & Lưu Trữ Tạm Thời (In-flight)"
-        RedisRepo --> Redis[("⚡ Redis Cache (:6379)\norder:inflight:{id}")]
-        SQS -->|1. Đệm Đơn Hàng| SQS_FIFO[("📥 SQS FIFO Queue\norders-processing.fifo")]
-        SQS -->|2. Fanout Tài Xế| SNS_Topic[("📢 SNS Topic\norder-driver-dispatch")]
-    end
-
-    subgraph "Tầng Lưu Trữ Vĩnh Viễn (Chỉ ghi khi COMPLETED)"
-        Repos -->|TypeORM Connection| DB[("🐘 PostgreSQL (:5432)\nSchema: schema_order")]
-    end
+sequenceDiagram
+  autonumber
+  participant C as Checkout
+  participant O as Order
+  participant U as User
+  participant R as Redis
+  participant Q as SQS
+  participant P as Payment
+  C->>O: Gửi đơn cùng giá từng dòng
+  O->>O: Tính ưu đãi, kiểm tra trần điểm
+  opt Dùng điểm và có kết nối User
+    O->>U: Yêu cầu trừ điểm
+  end
+  opt Có mã cần giữ
+    O->>O: Giữ mã
+  end
+  O->>R: Lưu đơn PENDING
+  O->>Q: Phát ORDER_CREATED
+  O-->>C: Mã đơn và số tiền
+  C->>P: Xử lý ví, COD hoặc tạo URL cổng
 ```
 
-- **Runtime Framework**: NestJS 12 trên nền Node.js ES Modules (`"type": "module"`), TypeScript strict mode.
-- **ORM & Data Access**: TypeORM 1.1 + `node-pg-migrate` quản lý schema migration độc lập.
-- **Cơ sở dữ liệu**: PostgreSQL 15, phân vùng biệt lập tại schema `schema_order` (Deferred write khi `COMPLETED`).
-- **Bộ nhớ đệm In-flight**: Redis 7, quản lý toàn bộ dữ liệu đơn hàng đang xử lý với TTL 24h.
-- **Hàng đợi tin nhắn**: AWS SQS (FIFO Queue `orders-processing.fifo` và Standard Queue `food-delivery-orders`).
-- **Phân phối tin nhắn**: AWS SNS (`order-driver-dispatch` Fanout tới các queue của tài xế).
-- **Xác thực & Phân quyền**: `Passport-JWT` + `JwtAuthGuard` trích xuất thông tin người dùng từ Bearer token qua `@CurrentUser()`.
-- **Validation & Serialization**: `ValidationPipe` toàn cục (`whitelist: true`, `forbidNonWhitelisted: true`, `transform: true`) và `ClassSerializerInterceptor`.
+Sơ đồ thể hiện nhánh thành công của [checkout](../../../frontend/src/app/checkout/page.tsx) và [tạo đơn](../../../backend/apps/order-service/src/modules/orders/usecases/create-order.usecase.ts).
 
----
+- [Kiểm tra giỏ](../../../backend/apps/order-service/src/modules/orders/usecases/validate-cart.usecase.ts) đọc thực đơn để kiểm tra món. Khi tạo đơn, Order tính tiền món từ `quantity × unit_price` trong yêu cầu. Checkout và Order đều đặt cước 15.000đ trong mã. Checkout lấy `createdOrder.total_amount` để chuyển sang thanh toán, dùng tổng ở giao diện nếu thiếu. [DTO tạo đơn](../../../backend/apps/order-service/src/modules/orders/dto/create-order.dto.ts) chưa có trường tổng đã xác nhận để so lại trước khi trừ điểm và giữ mã.
+- [Đánh giá ưu đãi](../../../backend/apps/order-service/src/modules/orders/usecases/evaluate-voucher-selection.usecase.ts) dùng cho bước xem trước. Khi tạo đơn, Order kiểm tra riêng điểm trên phần tiền món sau voucher. Điểm dương dưới 100 hoặc có giá trị vượt 50% phần còn lại bị từ chối. Nếu đã trừ điểm mà giữ mã thất bại, Order gọi hoàn điểm. Xem [test điểm](../../../backend/apps/order-service/src/modules/orders/tests/order-loyalty.spec.ts) và [test voucher](../../../backend/apps/order-service/src/modules/orders/tests/create-order-voucher.spec.ts).
 
-## 3. Tính Năng Cốt Lõi
+## 2. Lịch sử, đặt lại và đánh giá
 
-1. **Kiểm tra giỏ hàng (`ValidateCartUseCase`)**: Tính toán tổng tiền dự kiến, kiểm tra món ăn trước khi thanh toán.
-2. **Khởi tạo đơn hàng bất đồng bộ (`CreateOrderUseCase` + Queue Load Leveling)**:
-   - Sinh trước `orderId` (UUID), lưu snapshot khởi tạo vào Redis `order:inflight:{id}` (`status: PENDING`).
-   - Đẩy message vào SQS FIFO `orders-processing.fifo` (nhóm theo `restaurant_id`), phản hồi tức thì HTTP 201 cho Client.
-   - **Tuyệt đối không ghi PostgreSQL ở phase này** để chống nghẽn DB trong giờ cao điểm.
-3. **Bếp chế biến linh hoạt & Điều phối tài xế (`UpdateOrderStatusUseCase`)**:
-   - Nhà hàng theo dõi danh sách đơn chờ, chủ động chế biến theo thực tế món ăn (không ép FIFO cứng nhắc ở bếp).
-   - Khi nhà hàng nhận đơn (`ACCEPTED`), hệ thống cập nhật Redis và phát sự kiện vào SNS Topic `order-driver-dispatch` để Fanout cho tài xế.
-4. **Ghi nhận cơ sở dữ liệu khi hoàn tất (Deferred Persistence)**:
-   - Khi tài xế giao món thành công và nhấn `COMPLETED`: hệ thống dump toàn bộ snapshot từ Redis xuống PostgreSQL `t_order` và `t_order_item` trong cùng một Database Transaction.
-   - Nếu đơn bị `CANCELLED` mà đã thanh toán: ghi DB để đối soát hoàn tiền.
-5. **Tra cứu lai (Hybrid Lookup Strategy)**:
-   - `GetOrderByIdUseCase` và `GetOrderHistoryUseCase` kiểm tra đơn đang luân chuyển trên Redis trước, kết hợp với lịch sử đơn trong PostgreSQL.
-6. **Đánh giá đơn hàng (`CreateOrderReviewUseCase`)**:
-   - Khách hàng đánh giá 1-5 sao và đính kèm ảnh cho đơn đã hoàn thành (`COMPLETED`).
-7. **Bảng điều khiển quản trị (`GetOrdersAdminUseCase`)**:
-   - Phân trang, lọc theo trạng thái, theo nhà hàng và khoảng thời gian tạo đơn.
+| Khi cần tra | Hành vi triển khai |
+| --- | --- |
+| [Lịch sử của khách](../../../backend/apps/order-service/src/modules/orders/usecases/get-order-history.usecase.ts) | Ghép đơn đang xử lý từ Redis với đơn trong PostgreSQL. Nếu trùng ID, giữ bản Redis. |
+| [Đặt lại ở web](../../../frontend/src/features/orders/components/OrderHistoryList.tsx) | Chỉ hỏi thay giỏ khi khác quán. Web dựng lại dòng món từ giá và số lượng cũ, chưa khôi phục đủ tùy chọn. Giỏ bị thay trước khi kiểm tra và cả hai nhánh kết quả đều có thể mở checkout. |
+| [Gửi đánh giá](../../../backend/apps/order-service/src/modules/orders/usecases/create-order-review.usecase.ts) | Hai URL cùng handler. Kiểm tra chủ đơn, `COMPLETED`, trùng đánh giá và ít nhất một điểm. [DTO](../../../backend/apps/order-service/src/modules/orders/dto/create-order-review.dto.ts) giới hạn 1–5. Lỗi đồng bộ điểm sang Restaurant hoặc Search có thể xảy ra sau khi đã lưu. Xem [test đánh giá](../../../backend/apps/order-service/src/modules/orders/tests/order-review-system.spec.ts). |
 
----
+## 3. Nhận và kết thúc chuyến
 
-## 4. Danh Sách API (RESTful Endpoints)
+[ClaimDriverTripUseCase](../../../backend/apps/order-service/src/modules/orders/usecases/claim-driver-trip.usecase.ts) kiểm tra tài xế với User. Trong [OrderRedisRepository](../../../backend/apps/order-service/src/modules/orders/repositories/order.redis.repository.ts), Lua gán tài xế khi đơn chưa có người nhận và đang `ACCEPTED` hoặc `READY_FOR_PICKUP`. Script đặt ngay `DELIVERING` và ghi mốc nhận. Vì vậy chỉ nhìn trạng thái này chưa thể xác nhận đã lấy món. Xem [đường đi của lời mời](../flows/driver/order-routing-dispatch.md) và [test nhận chuyến](../../../backend/apps/order-service/src/modules/orders/tests/driver-active-dispatch.spec.ts).
 
-### A. Public / Client-Facing APIs (Truy cập qua API Gateway `/orders/*`)
+[Cập nhật chuyến](../../../backend/apps/order-service/src/modules/orders/usecases/update-driver-trip-status.usecase.ts) kiểm tra tài xế. Với đơn trong Redis khi hoàn tất, code ghi đơn và món xuống PostgreSQL, đặt thời hạn Redis còn 1.800 giây rồi phát sự kiện. Các lời gọi tính phí chuyến và cộng điểm chạy riêng. [Cập nhật đơn](../../../backend/apps/order-service/src/modules/orders/usecases/update-order-status.usecase.ts) còn có nhánh hủy, hoàn điểm và xử lý voucher. Xem [test các mốc](../../../backend/apps/order-service/src/modules/orders/tests/order-milestones.spec.ts).
+
+## 4. API đơn và ưu đãi
+
+Đối chiếu [OrdersController](../../../backend/apps/order-service/src/modules/orders/orders.controller.ts) và [VouchersController](../../../backend/apps/order-service/src/modules/orders/vouchers.controller.ts). Các URL dưới đây là đường dẫn tại service, qua [NGINX](../../../gateway/conf.d/routes.conf) thêm tiền tố `/api`.
 
 | Endpoint | Method | Auth Guard | Mô tả | Request Body / Query | Mã phản hồi |
-| :--- | :---: | :---: | :--- | :--- | :--- | :---: |
-| `/orders/validate-cart` | `POST` | Public | Kiểm tra và tính tổng tiền giỏ hàng | `ValidateCartDto` | `200`, `400` |
-| `/orders` | `POST` | `JwtAuthGuard` | Tạo đơn bất đồng bộ vào SQS `food-delivery-orders` & Redis (Non-blocking, chưa ghi DB) | `CreateOrderDto` | `201`, `400`, `401` |
+| :--- | :---: | :---: | :--- | :--- | :---: |
+| `/orders/validate-cart` | `POST` | Public | Kiểm tra và tính tổng tiền giỏ hàng | `ValidateCartDto` | `201`, `400` |
+| `/orders` | `POST` | `JwtAuthGuard` | Lưu đơn vào Redis, phát sự kiện SQS và trả số tiền | `CreateOrderDto` | `201`, `400`, `401` |
 | `/orders/history/me` | `GET` | `JwtAuthGuard` | Xem lịch sử đơn hàng (Hợp nhất đơn đang chạy từ Redis & quá khứ từ DB) | Không | `200`, `401` |
 | `/orders/restaurant/:restaurantId` | `GET` | `JwtAuthGuard` | Lấy danh sách đơn của quán (In-flight từ Redis + lịch sử từ DB) | Param `restaurantId: UUID` | `200`, `401` |
 | `/orders/:id` | `GET` | `JwtAuthGuard` | Tra cứu chi tiết đơn hàng (Tra cứu lai: Redis ➔ PostgreSQL) | Param `id: UUID` | `200`, `401`, `404` |
 | `/orders/:id/events` | `GET (SSE)` | `JwtAuthGuard` | Luồng sự kiện Server-Sent Events (SSE) theo dõi trạng thái đơn hàng thời gian thực qua Redis Pub/Sub (`order:events:{id}`) | Param `id: UUID`, Query `?token=...` hoặc Cookie | `200 (text/event-stream)`, `401`, `403`, `404` |
 | `/orders/:id/status` | `PATCH` | `JwtAuthGuard` | Cập nhật trạng thái chế biến (`COOKING`, `READY_FOR_PICKUP`) | `UpdateOrderStatusDto` | `200`, `400`, `401` |
 | `/orders/driver/available` | `GET` | `JwtAuthGuard` | Lấy danh sách chuyến xe broadcast đang tìm tài xế (Chỉ phát tán cho tài xế `status === 'ONLINE'` & `verification_status === 'APPROVED'`, trả về `[]` nếu ngoại tuyến) | Không | `200`, `401` |
-| `/orders/:id/driver-claim` | `POST` | `JwtAuthGuard` | Tài xế nhận cuốc xe với Redis Atomic Lock (chống race condition; từ chối 403 nếu tài xế đang offline/chưa active) | Param `id: UUID` | `200`, `401`, `403`, `409` |
+| `/orders/:id/driver-claim` | `POST` | `JwtAuthGuard` | Gán tài xế bằng Redis Lua | UUID đơn, tài xế lấy từ JWT | `201`, `401`, `403`, `404`, `409` |
 | `/orders/driver/trips` | `GET` | `JwtAuthGuard` | Lấy danh sách cuốc xe của tài xế (Bao gồm mốc `claimed_at`, `completed_at`, và thời lượng cuốc `duration_minutes`) | Không | `200`, `401` |
 | `/orders/driver/summary` | `GET` | `JwtAuthGuard` | Thống kê tổng số cuốc, doanh thu và điểm đánh giá | Không | `200`, `401` |
 | `/orders/driver/reviews` | `GET` | `JwtAuthGuard` | Xem danh sách đánh giá tài xế nhận được | Không | `200`, `401` |
 | `/orders/driver/trips/:id/status` | `PATCH` | `JwtAuthGuard` | Tài xế cập nhật trạng thái cuốc (Ghi DB khi `COMPLETED`) | `{ "status": "COMPLETED" }` | `200`, `400`, `401` |
-| `/orders/:id/reviews` | `POST` | `JwtAuthGuard` | Gửi đánh giá cho đơn hàng đã hoàn tất | `CreateOrderReviewDto` | `201`, `400`, `404` |
+| `/orders/:id/reviews` hoặc `/orders/:id/review` | `POST` | `JwtAuthGuard` | Gửi đánh giá cho đơn hàng đã hoàn tất | `CreateOrderReviewDto` | `201`, `400`, `401`, `404` |
 | `/vouchers/wallet` | `GET` | `JwtAuthGuard` | Lấy ví voucher cá nhân của khách hàng (`AVAILABLE`, `RESERVED`, `USED`, `EXPIRED`) | Query `?status=...` | `200`, `401` |
 | `/vouchers/feed` | `GET` | `OptionalJwtAuthGuard` | Danh sách mã Flash Sale đang mở bán kèm trạng thái `has_claimed` | Không | `200` |
 | `/vouchers/:id/claim` | `POST` | `JwtAuthGuard` | Lưu mã vào ví qua Redis Lua atomic + Device Fingerprint check | Header `x-device-fingerprint` | `200`, `400`, `403`, `409` |
@@ -122,49 +84,37 @@ graph TD
 | `/vouchers/validate` | `POST` | `OptionalJwtAuthGuard` | Kiểm tra và tính toán số tiền giảm giá voucher trước khi đặt đơn | `ValidateVoucherDto` | `200`, `400`, `404` |
 | `/vouchers/available` | `GET` | `OptionalJwtAuthGuard` | Lấy danh sách voucher hợp lệ cho giỏ hàng của quán (bao gồm `voucher_category`, `has_claimed`) | Query `?restaurant_id=...&subtotal=...&payment_method=...` | `200` |
 | `/orders/upload` | `POST` | `JwtAuthGuard` | Tải ảnh chụp món ăn đánh giá lên LocalStack S3 (Bucket: `food-delivery-assets`, Folder: `reviews/`) | Multipart File (`file`), giới hạn 5MB (JPEG, PNG, WEBP) | `201`, `400`, `401` |
-| `/orders/:id/review` | `POST` | `JwtAuthGuard` | Gửi đánh giá cho đơn hàng đã hoàn tất (Đồng bộ tức thời sang `restaurant-service` & `search-service`) | `CreateOrderReviewDto` | `201`, `400`, `404` |
 | `/orders/restaurants/:restaurantId/reviews` | `GET` | Public | Lấy danh sách đánh giá của nhà hàng kèm phân bổ số sao (1-5 sao) | Query `page`, `limit` | `200`, `400` |
-| `/orders` | `GET` | `JwtAuthGuard` | Quản trị viên tra cứu danh sách đơn với bộ lọc & phân trang | `QueryOrdersDto` (`page`, `limit`, `status`,...) | `200`, `401` |
+| `/orders` | `GET` | `JwtAuthGuard` + `RolesGuard` (`ADMIN`) | Quản trị viên tra cứu danh sách đơn với bộ lọc & phân trang | `QueryOrdersDto` (`page`, `limit`, `status`,...) | `200`, `401`, `403` |
 
-### B. Internal APIs (Giao tiếp nội bộ Docker, NGINX Gateway chặn 403)
+### Lời gọi nội bộ
 
-| Endpoint | Method | Service Gọi | Mục đích | Payload | Phản hồi |
-| :--- | :---: | :--- | :--- | :--- | :--- |
-| `/internal/orders/metrics` | `GET` | `admin-service` | Lấy tổng số lượng đơn và tổng GMV doanh thu tích lũy | Không | `{ "totalOrders": number, "totalGmv": number }` |
-| `/internal/orders/:id/status` | `PATCH` | Các service nội bộ | Đồng bộ cưỡng bức trạng thái đơn qua microservice khác | `{ "status": OrderStatus }` | Order Entity đã cập nhật |
+[OrdersInternalController](../../../backend/apps/order-service/src/modules/orders/orders.internal.controller.ts) và các handler nội bộ ở [VouchersController](../../../backend/apps/order-service/src/modules/orders/vouchers.controller.ts) không khai báo guard cục bộ. Các đường dẫn trong bảng là URL ở service. Mã 200 là phản hồi thành công của các handler này.
 
----
+| Method | URL | Đầu vào | Kết quả |
+| --- | --- | --- | --- |
+| GET | `/internal/orders/customer/:customerId` | UUID khách, `limit` từ 1 tới 20 | Lịch sử rút gọn |
+| GET | `/internal/orders/metrics` | Không | Số đơn và GMV |
+| GET | `/internal/orders/analytics-timeseries` | `range` là `7d`, `30d` hoặc `all` | Báo cáo theo thời gian |
+| GET | `/internal/orders/admin-list` | Phân trang, trạng thái và từ khóa | Danh sách cho quản trị |
+| GET | `/internal/orders/:id` | UUID đơn | Chi tiết đơn |
+| PATCH | `/internal/orders/:id/status` | Đơn và trạng thái | Đơn cập nhật |
+| PATCH | `/internal/orders/:id/force-cancel` | Đơn, có thể kèm lý do | Thực thi hủy dưới danh nghĩa vận hành |
+| POST | `/vouchers/internal/reserve` | Đơn, khách, danh sách mã, tiền món và cước | Kết quả giữ mã |
+| POST | `/vouchers/internal/commit`, `/vouchers/internal/release` | Đơn, khách, có thể kèm quán khi chốt | Kết quả chốt hoặc nhả mã |
+| POST | `/vouchers/internal/apply` | Mã, đơn, khách, quán và tiền | Kết quả áp dụng |
+| POST | `/vouchers/internal/revert` | Đơn | Kết quả hoàn tác |
 
-## 5. Cơ Chế Sự Kiện (Event-Driven Messaging via SQS & SNS)
+## 5. Sự kiện và nơi kiểm tra
 
-Order Service đóng vai trò là một **Event Publisher & Ingestion Manager**:
+| Kênh | Lúc ghi hoặc phát | Bên đọc |
+| --- | --- | --- |
+| Redis `order:inflight:{id}` | Lưu đơn mới với thời hạn mặc định 24 giờ trước khi phát `ORDER_CREATED`. | [Kho đơn đang xử lý](../../../backend/apps/order-service/src/modules/orders/repositories/order.redis.repository.ts) |
+| SQS | Tạo đơn phát `ORDER_CREATED`. Luồng cập nhật phát `ORDER_STATUS_CHANGED`. | [OrderIngestionConsumer](../../../backend/apps/order-service/src/modules/orders/consumers/order-ingestion.consumer.ts) đọc và ghi log, không ghi đơn vào PostgreSQL. |
+| SNS | [UpdateOrderStatusUseCase](../../../backend/apps/order-service/src/modules/orders/usecases/update-order-status.usecase.ts) phát `ORDER_READY_FOR_PICKUP` cho cả `ACCEPTED` và `READY_FOR_PICKUP` ở nhánh Redis. | [DriversConsumer](../../../backend/apps/delivery-service/src/modules/drivers/drivers.consumer.ts) đọc qua SQS. Tên sự kiện chưa đủ để xác định quán đã chuẩn bị xong. |
+| Redis Pub/Sub `order:events:{id}` | Phát dữ liệu đơn khi trạng thái cập nhật. | [OrderEventsService](../../../backend/apps/order-service/src/modules/orders/services/order-events.service.ts) phục vụ SSE. |
 
-- **SQS Ingestion Queue**: `food-delivery-orders` (Bộ đệm tiếp nhận đơn từ khách hàng, TTL message 300s).
-- **SNS Driver Dispatch Topic**: `order-driver-dispatch` (Fanout các chuyến xe `READY_FOR_PICKUP` tới các tài xế).
-- **SQS Driver Dispatch Queue**: `driver-dispatch-queue` (Subscribed tới Topic `order-driver-dispatch`).
-
-### Danh Mục Sự Kiện & Thông Điệp
-
-| Kênh Truyền | Tên Sự Kiện / Message | Điều kiện phát | Payload tóm tắt |
-| :--- | :--- | :--- | :--- |
-| **SQS Queue** | `ORDER_CREATED` | Khi khách hàng gửi `POST /orders` | `{ orderId, restaurantId, customerId, items, totalAmount, deliveryAddress }` |
-| **SNS Topic** | `ORDER_READY_FOR_PICKUP` | Khi nhà hàng xong món cần tài xế | `{ orderId, restaurantId, restaurantName, customerId, items, deliveryAddress, totalAmount }` |
-| **SQS Queue** | `ORDER_STATUS_CHANGED` | Khi đơn chuyển trạng thái bất kỳ | `{ orderId, previousStatus, newStatus, changedAt, changedBy }` |
-| **Redis Pub/Sub** | `order:events:{id}` | Phát tức thì khi trạng thái đơn thay đổi cho luồng SSE client (`text/event-stream`) | `InflightOrderData` / Snapshot đơn hàng mới |
-| **PostgreSQL** | `DATABASE_PERSISTED` | Khi tài xế xác nhận `COMPLETED` | Ghi transaction toàn bộ `t_order` và `t_order_item` |
-
-### Danh Mục Sự Kiện Phát Ra
-
-| Tên Sự Kiện | Event Type Enum | Điều kiện phát | Payload tóm tắt |
-| :--- | :--- | :--- | :--- |
-| **Đơn hàng được tạo** | `ORDER_CREATED` | Sau khi transaction tạo đơn và món thành công trong DB | `{ orderId, restaurantId, userId, totalAmount, shippingAddress }` |
-| **Đổi trạng thái đơn** | `ORDER_STATUS_CHANGED` | Khi đơn chuyển trạng thái bất kỳ (`status` thay đổi) | `{ orderId, previousStatus, newStatus, changedAt, changedBy }` |
-| **Nhà hàng nhận đơn** | `ORDER_ACCEPTED` | Khi đơn được chuyển sang trạng thái `ACCEPTED` | `{ orderId, restaurantId, customerId, estimatedDeliveryTime }` |
-| **Đơn cập nhật** | `ORDER_STATUS_UPDATED` | Dự phòng tương thích hợp đồng cũ | `{ orderId, status }` |
-
----
-
-## 6. Database Schema (`schema_order`)
+## 6. Dữ liệu trong `schema_order`
 
 Cơ sở dữ liệu của Order Service hoàn toàn độc lập, lưu trữ tại schema PostgreSQL `schema_order`. Mọi liên kết ra thực thể ngoài (User, Restaurant, Driver, Menu Item) đều là **Logical References** bằng UUID.
 
@@ -177,9 +127,9 @@ erDiagram
         uuid id PK
         uuid customer_id "Logical FK -> schema_user.m_user"
         uuid restaurant_id "Logical FK -> schema_restaurant.m_restaurant"
-        uuid driver_id "Logical FK -> schema_user.m_driver_profile"
+        uuid driver_id "ID người dùng nhận chuyến"
         numeric total_amount "numeric(15,2)"
-        varchar status "PENDING, ACCEPTED, COOKING, DELIVERING, COMPLETED, CANCELLED"
+        varchar status "PENDING, ACCEPTED, COOKING, READY_FOR_PICKUP, DELIVERING, COMPLETED, CANCELLED"
         text delivery_address
         numeric delivery_lat "numeric(10,8) Tọa độ vĩ độ điểm giao hàng"
         numeric delivery_lng "numeric(11,8) Tọa độ kinh độ điểm giao hàng"
@@ -223,7 +173,7 @@ erDiagram
     }
 ```
 
-### Bảng Chi Tiết:
+### Các trường cần đối chiếu
 
 1. **`t_order`**:
    - `id`: Khóa chính UUIDv4 mặc định sinh bởi `uuid_generate_v4()`.
@@ -251,55 +201,6 @@ erDiagram
 
 ---
 
-## 7. Cấu Hình Hạ Tầng Môi Trường (Environment Configuration)
+## 7. Chạy và kiểm chứng
 
-Order Service tích hợp lớp kiểm định biến môi trường nghiêm ngặt tại thời điểm khởi động (`validation.ts`). Nếu thiếu bất kỳ biến nào, service sẽ dừng khẩn cấp (Hard boot failure):
-
-| Tên Biến | Bắt buộc | Ví dụ giá trị | Giải thích vai trò |
-| :--- | :---: | :--- | :--- |
-| `NODE_ENV` | Có | `development` / `production` | Môi trường vận hành |
-| `DATABASE_URL` | Có | `postgresql://postgres:password@localhost:5432/food_delivery` | Chuỗi kết nối Database |
-| `JWT_SECRET` | Có | `super-secret-key-for-local-dev` | Khóa bí mật giải mã Bearer Token |
-| `AWS_REGION` | Có | `ap-southeast-1` | Vùng tài nguyên AWS |
-| `AWS_ACCESS_KEY_ID` | Có | `test` | Access key xác thực AWS / LocalStack |
-| `AWS_SECRET_ACCESS_KEY` | Có | `test` | Secret key xác thực AWS / LocalStack |
-| `SQS_ENDPOINT` | Có | `http://localhost:4566` | Endpoint kết nối SQS LocalStack |
-| `SQS_QUEUE_URL` | Có | `http://localhost:4566/000000000000/food-delivery-orders` | URL đẩy tin nhắn sự kiện đơn hàng |
-| `RESTAURANT_SERVICE_URL` | Không | `http://restaurant-service:4003` | URL gọi xác thực món ăn nội bộ |
-
----
-
-## 8. Kiểm Thử, Vận Hành & Khởi Chạy
-
-### A. Khởi tạo cơ sở dữ liệu (Migration & Seed)
-Từ thư mục `backend/`:
-```bash
-# Chạy migration tạo schema_order và các bảng t_order, t_order_item, t_order_review
-npm run migrate:order
-
-# Chỉ nạp dữ liệu dev khi đã khởi tạo toàn bộ schema và hạ tầng
-npm run seed:all
-```
-
-### B. Khởi chạy trong môi trường phát triển (Development)
-```bash
-# Khởi chạy riêng Order Service (kèm tsc-alias và watch mode)
-npm run start:order
-
-# Hoặc khởi chạy toàn bộ hệ sinh thái microservices
-npm run start:all
-```
-
-### C. Kiểm tra kiểu dữ liệu (Static Typecheck)
-```bash
-npx tsc --noEmit -p apps/order-service/tsconfig.json
-```
-
-### D. Khởi chạy với Docker Compose
-```bash
-# Khởi chạy container Order Service cùng toàn bộ hạ tầng phụ thuộc
-docker compose up -d order-service
-
-# Xem log thực thi container
-docker compose logs -f order-service
-```
+Xem [thiết lập cục bộ](../../operations/local-development.md), [cấu hình Compose](../../../docker-compose.yml) và [phạm vi kiểm thử](../testing/README.md). Từ `backend/` có thể kiểm tra kiểu riêng bằng `npx tsc --noEmit -p apps/order-service/tsconfig.json`.

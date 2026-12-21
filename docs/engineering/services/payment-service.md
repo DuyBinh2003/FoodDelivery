@@ -1,92 +1,62 @@
-# Payment Service (Core Payment & Ledger System)
+# Payment Service
 
-[Tra cứu nghiệp vụ](../../business/payment/README.md) · [Danh mục dịch vụ](README.md)
+[Thanh toán](../../business/payment/README.md) · [Thu nhập và rút tiền](../../business/payment/withdrawals.md) · [Danh mục dịch vụ](README.md)
 
-Payment Service là dịch vụ cốt lõi quản lý dòng tiền, số dư ví người dùng (Customer), đối tác (Driver, Restaurant), và doanh thu nền tảng (Platform). Hệ thống hoạt động theo nguyên tắc kế toán kép (**Double-Entry Bookkeeping**) và **Append-Only Ledger**.
+Payment Service ở cổng **4007** quản lý yêu cầu thanh toán, tài khoản ví, sổ cái và yêu cầu rút. Khi tra một đơn, tách kết quả [tạo đơn](order-service.md), bằng chứng thu tiền và bút toán. Một thao tác ghi thành công ở một nơi chưa đủ chứng minh các bước sau đã xong.
 
-## 1. Cấu trúc Database (`schema_payment`)
-- **`m_wallet_account`**: Danh mục tài khoản ví (Master) phân loại theo `ASSET`, `LIABILITY`, `EQUITY`, `REVENUE`, `EXPENSE`.
-- **`m_wallet_balance`**: Bảng snapshot số dư khả dụng (`available_balance`), số dư đóng băng (`locked_balance`) với `version` để kiểm soát concurrency.
-- **`t_ledger_transaction`**: Nhật ký giao dịch sổ cái (Journal Header) chứa mã giao dịch, tham chiếu (`reference_type`, `reference_id`), và `idempotency_key`.
-- **`t_ledger_entry`**: Dòng bút toán chi tiết (Append-Only Lines). Mỗi dòng ghi nhận `DEBIT` hoặc `CREDIT` với số dư sau giao dịch (`balance_after`).
-- **`t_payment_intent`**: Ý định thanh toán cho đơn hàng (State machine quản lý trạng thái thanh toán).
-- **`t_idempotency_key`**: Bảng lưu trữ và quản lý tính lũy đẳng chống duplicate charges.
-- **`t_outbox`**: Transactional Outbox đảm bảo tính nhất quán giữa cơ sở dữ liệu và hàng đợi tin nhắn SNS/SQS.
+## Kiểm tra theo phương thức
 
-## 2. Nguyên tắc Kế toán kép & Dòng tiền
-- **Ràng buộc bất biến**: Mỗi giao dịch phải có ít nhất 2 bút toán và `Total DEBIT == Total CREDIT`.
-- **Phương trình kế toán**:
-  - `ASSET` / `EXPENSE`: DEBIT làm tăng số dư (+), CREDIT làm giảm số dư (-).
-  - `LIABILITY` / `EQUITY` / `REVENUE`: CREDIT làm tăng số dư (+), DEBIT làm giảm số dư (-).
-- **Chính sách Số dư âm (Negative Balance)**:
-  - **Khách hàng (Customer)**: Tuyệt đối không được phép âm ví (`available_balance >= 0`). Nếu không đủ tiền hệ thống lập tức ném ngoại lệ `BadRequestException`.
-  - **Tài xế (Driver)**: Đối với các đơn COD (tiền mặt), tài xế được phép âm ví ký quỹ tạm thời. Khi `available_balance < 0`, hệ thống gắn cờ cảnh báo `isDriverInactive = true` và chuyển tài xế sang trạng thái `INACTIVE` (không nhận thêm cuốc xe mới) cho đến khi nạp tiền bổ sung vào ví (Top-up).
+| Điểm vào | Hành vi quan sát được trong code | Kiểm chứng |
+| --- | --- | --- |
+| [Checkout](../../../frontend/src/app/checkout/page.tsx) chọn COD | [ProcessPaymentUseCase](../../../backend/apps/payment-service/src/modules/ledger/usecases/process-payment.usecase.ts) ghi `PENDING_COD` với hạn 24 giờ, chưa ghi sổ. [Hoàn tất chuyến](../../../backend/apps/order-service/src/modules/orders/usecases/update-driver-trip-status.usecase.ts) không xác nhận thu đủ tiền. [Quán nhận đơn](../../../backend/apps/order-service/src/modules/orders/usecases/update-order-status.usecase.ts) có thể chốt mã COD riêng. | [Test khởi tạo thanh toán](../../../backend/apps/payment-service/src/modules/ledger/tests/process-payment.spec.ts) |
+| Thanh toán ví | Cùng use case tra `idempotencyKey` trước khi xử lý, trả về intent cũ nếu trùng. Tính tiền dựa trên dữ liệu đơn nội bộ, dùng trường từ yêu cầu khi thiếu dữ liệu. Ghi sổ, thử chốt voucher, lưu `SUCCEEDED`. Lỗi gọi chốt mã có thể chỉ được ghi log. | [Test phân bổ tiền voucher](../../../backend/apps/payment-service/src/modules/ledger/tests/voucher-settlement.spec.ts) |
+| [Nạp ví](../../../frontend/src/features/payment/components/quick-topup-modal.tsx) hoặc trả đơn qua VNPay, MoMo | [Gateway](../../../backend/apps/payment-service/src/modules/ledger/payment-gateway.controller.ts) tạo URL. [Webhook](../../../backend/apps/payment-service/src/modules/ledger/usecases/process-gateway-webhook.usecase.ts) kiểm tra chữ ký, chống xử lý lại giao dịch thành công. Nhánh ví gọi [TopupWalletUseCase](../../../backend/apps/payment-service/src/modules/ledger/usecases/topup-wallet.usecase.ts). Nhánh đơn thử chốt mã khi thành công hoặc nhả mã khi thất bại nếu xác định được đơn. | [Test webhook](../../../backend/apps/payment-service/src/modules/ledger/tests/payment-gateway-webhook.spec.ts) · [Test giao diện](../../../frontend/src/features/payment/tests/online-payment-gateway-ui.test.ts) |
 
-## 3. API Endpoints
+[Trang quay về](../../../frontend/src/app/payment/return/page.tsx) đọc kết quả điều hướng. Khi đối chiếu tiền qua cổng, tra thêm mã tham chiếu và nhánh webhook. Nhánh chốt voucher theo đơn trong webhook không tự tạo bản ghi `t_payment_intent` như `POST /payment/process`.
 
-### 1. Khởi tạo Ví (`POST /wallets`)
-- **Mô tả**: Tạo tài khoản ví mới cho khách hàng, tài xế hoặc nhà hàng.
-- **Body**:
-  - `ownerId`: UUID của chủ sở hữu
-  - `ownerType`: `CUSTOMER` | `DRIVER` | `RESTAURANT` | `PLATFORM`
-  - `accountCategory`: `ASSET` | `LIABILITY` | `EQUITY` | `REVENUE` | `EXPENSE`
-  - `accountCode`: Mã định danh tài khoản duy nhất (VD: `WALLET_CUSTOMER_UUID`)
-  - `currency`: Mặc định `VND`
+## Rút tiền đối tác
 
-### 2. Xem Số dư & Sao kê gần nhất (`GET /wallets/:id`)
-- **Mô tả**: Tra cứu số dư khả dụng, số dư đóng băng và 20 bút toán gần nhất của ví.
-- **Trả về**:
-  - `wallet`: Thông tin tài khoản
-  - `balance`: Số dư chi tiết
-  - `recentEntries`: Danh sách các dòng bút toán
-  - `isDriverInactive`: Boolean (chỉ định tài xế bị tạm khóa do âm ví)
+[WithdrawModal](../../../frontend/src/features/payment/components/WithdrawModal.tsx) gửi yêu cầu, [trang chi trả](../../../frontend/src/app/%28admin%29/admin/payouts/page.tsx) dùng cho vận hành. [Withdrawal use cases](../../../backend/apps/payment-service/src/modules/ledger/usecases/withdrawal.usecase.ts) cập nhật `t_withdrawal_request` và số dư bằng transaction.
 
-### 3. Nạp tiền vào Ví (`POST /wallets/topup`)
-- **Mô tả**: Nạp tiền vào ví trả trước của khách hoặc ví ký quỹ của tài xế.
-- **Bút toán tự động**:
-  - DEBIT `SYS_ASSET_GATEWAY_*` (Tài sản tiền mặt/ngân hàng của nền tảng tăng)
-  - CREDIT `m_wallet_account` người nhận (Nợ phải trả của nền tảng tăng)
-- **Body**:
-  - `walletAccountId`: UUID của ví nhận tiền
-  - `amount`: Số tiền nạp (VND)
-  - `paymentMethod`: `VNPAY` | `MOMO` | `STRIPE` | `MOCK`
-  - `referenceId`: Mã giao dịch nạp tiền
-  - `idempotencyKey`: UUIDv4 chống nạp trùng lặp
+```mermaid
+flowchart TD
+  A[Yêu cầu rút] --> B{Từ 50.000đ và đủ khả dụng?}
+  B -->|Không| X[Từ chối yêu cầu]
+  B -->|Có| C[PENDING · chuyển khả dụng sang số dư giữ]
+  C --> D{Kết quả xử lý}
+  D -->|Duyệt| E[COMPLETED · giảm khoản giữ và ghi sổ]
+  D -->|Từ chối| F[REJECTED · trả khoản giữ về khả dụng]
+```
 
-### 5. Cổng Thanh toán & Webhook An toàn (`/payment/webhooks/*`)
-- **Tích hợp cổng**: VNPay (HMAC-SHA512) và MoMo (HMAC-SHA256).
-- **Cơ chế xác thực chữ ký (Constant-Time)**: Sử dụng `crypto.timingSafeEqual` để triệt tiêu hoàn toàn lỗ hổng Side-Channel Timing Attack.
-- **Môi trường Production**: Endpoint `/payment/webhooks/simulate` bị vô hiệu hóa hoàn toàn trên môi trường production và bị Nginx API Gateway chặn 403.
-- **Fail-Fast Secrets**: Bắt buộc cung cấp `VNPAY_HASH_SECRET` và `MOMO_SECRET_KEY`, nghiêm cấm fallback về khóa sandbox trong production.
-  - `idempotencyKey`: Khóa lũy đẳng
-  - `entries`: Mảng các bút toán (`walletAccountId`, `entryType`, `amount`)
-- **Validation**: Tự động chặn nếu `sum(DEBIT) != sum(CREDIT)` hoặc amount <= 0.
+Cả hai thao tác xử lý nhận `PENDING` hoặc `PROCESSING`. Xử lý lại sau khi kết thúc trả 409. Duyệt lưu `bank_transaction_ref` do bên gọi cung cấp. Đối chiếu mã này với giao dịch ngân hàng khi xác minh chuyển tiền. Xem [test giữ và giải phóng số dư](../../../backend/apps/payment-service/src/modules/ledger/tests/withdrawal-two-phase-lock.spec.ts) và [test client](../../../frontend/src/features/payment/tests/withdrawal.test.ts).
 
-### 5. Tạo Link Thanh Toán & QR Pay Cổng Trực Tuyến (`POST /payment/gateway/create-url`)
-- **Mô tả**: Sinh URL thanh toán có chữ ký HMAC (SHA-512 cho VNPay, SHA-256 cho MoMo) kèm payload QR Pay.
-- **Body**:
-  - `amount`: Số tiền thanh toán/nạp ví (tối thiểu 1.000 VND)
-  - `paymentMethod`: `VNPAY` | `MOMO`
-  - `walletAccountId`: UUID của ví nạp tiền
-  - `orderId`: (Tùy chọn) Mã đơn hàng nếu thanh toán đơn trực tiếp
-  - `returnUrl`: URL chuyển hướng sau khi thanh toán
-- **Trả về**:
-  - `paymentUrl`: Đường dẫn chuyển hướng người dùng
-  - `qrPayload`: Dữ liệu quét mã QR Pay
-  - `transactionRef`: Mã tham chiếu giao dịch
+## Dữ liệu và bút toán
 
-### 6. Webhook IPN Listener (`POST /payment/webhooks/vnpay`, `POST /payment/webhooks/momo`)
-- **Mô tả**: Tiếp nhận thông báo tức thời từ VNPay/MoMo, xác thực chữ ký HMAC chống giả mạo, kiểm tra tính lũy đẳng (Idempotency) qua `t_idempotency_key` và hạch toán số dư ví.
-- **Cơ chế Idempotency**:
-  - Khóa `idempotency_key` dạng `{GATEWAY}_{TXN_REF}`.
-  - Nếu đã xử lý thành công, trả về ngay kết quả thành công cho Gateway mà không nạp trùng tiền.
+[Entity trong schema_payment](../../../backend/apps/payment-service/src/modules/ledger/entities/) gồm tài khoản `m_wallet_account`, số dư `m_wallet_balance` với `available_balance` và `locked_balance`, giao dịch `t_ledger_transaction`, dòng sổ `t_ledger_entry`, yêu cầu `t_payment_intent`, khóa `t_idempotency_key`, yêu cầu rút `t_withdrawal_request` và `t_outbox`.
 
-### 7. Đối Soát Tài Chính Voucher Theo Nguồn Tài Trợ (`ProcessPaymentUseCase` & Webhook Lifecycle)
-- **Truy xuất Breakdown Xác Thực**: Khi xử lý thanh toán đơn hàng (`WALLET`), `ProcessPaymentUseCase` đồng bộ snapshot từ `order-service` (`GET /internal/orders/:orderId`) để lấy `platform_voucher_discount`, `merchant_voucher_discount`, `partner_voucher_discount`, và `points_discount`.
-- **Hạch toán Kế toán kép chuẩn**:
-  - **Mã Sàn / Đối tác / Loyalty (`platform_voucher_discount + partner_voucher_discount + points_discount`)**: Ghi nhận `DEBIT` vào tài khoản `SYS_EXPENSE_MARKETING_PROMOTION` (`EXPENSE`). Nhà hàng vẫn nhận đủ **80% của `subtotal` gốc**, không bị khấu trừ oan.
-  - **Mã Quán / Đồng tài trợ (`merchant_voucher_discount`)**: Khấu trừ trực tiếp vào phần chia của nhà hàng (`round(subtotal * 0.80) - merchant_voucher_discount`).
-  - **Freeship**: Tài xế luôn nhận đủ 100% phí giao hàng (trừ 10% hoa hồng cuốc xe chuẩn tại `SettleTripCommissionUseCase`).
-- **Two-Phase Commit / Release**:
-  - Thanh toán `WALLET` hoặc Gateway Webhook (`VNPay` / `MoMo`) thành công: tự động gọi `POST /vouchers/internal/commit` sang `order-service`.
-  - Gateway Webhook báo lỗi thanh toán: tự động gọi `POST /vouchers/internal/release` để hoàn lại voucher về ví khách hàng.
+- [Sổ cái](../../../backend/apps/payment-service/src/modules/ledger/tests/ledger-engine.spec.ts) cân tổng DEBIT và CREDIT. DEBIT tăng tài sản hoặc chi phí, CREDIT tăng nợ phải trả, vốn hoặc doanh thu.
+- Nhánh ví tính phần cơ sở của quán bằng `round(subtotal × 0.8)`. Khi có trợ giá hoặc mã quán, trừ mã quán và chặn dưới ở 0. Trường hợp còn lại giới hạn theo tổng đơn. Chi phí marketing gồm phần sàn, đối tác và điểm. Phần sàn nhận được tính từ tổng thanh toán cộng trợ giá, trừ phần quán.
+- [Phí chuyến](../../../backend/apps/payment-service/src/modules/ledger/usecases/settle-trip-commission.usecase.ts) dùng khóa `TRIP-COMMISSION-{orderId}`, ghi DEBIT ví tài xế và CREDIT doanh thu hoa hồng sàn. Đây là khoản thu phí. Tra [cách tính thu nhập hiển thị](../flows/driver/driver-portal.md) và [test phí chuyến](../../../backend/apps/payment-service/src/modules/ledger/tests/trip-commission-settlement.spec.ts) khi đối chiếu.
+- [Đọc ví](../../../backend/apps/payment-service/src/modules/ledger/usecases/get-wallet-balance.usecase.ts) trả tối đa 20 bút toán gần đây và cờ `isDriverInactive` khi ví tài xế âm. Cờ này tự nó không thay đổi trạng thái online trong User.
+
+## API tại service
+
+Các controller dưới đây không khai báo `@UseGuards` cục bộ. Kiểm tra thêm [định tuyến](../../../gateway/conf.d/routes.conf) và cấu hình ứng dụng khi đánh giá đường vào thực tế. Mã phản hồi là mã HTTP của handler, kết quả nghiệp vụ qua cổng còn phụ thuộc nội dung phản hồi.
+
+| Method | URL | Kiểm tra tại handler | Đầu vào | Đầu ra và HTTP |
+| --- | --- | --- | --- | --- |
+| POST | [/payment/process](../../../backend/apps/payment-service/src/modules/ledger/payment.controller.ts) | DTO | Đơn, khách, quán, tiền, phương thức, khóa | Intent, 201 |
+| GET | `/payment/order/:orderId` | UUID | Đơn | Intent gần nhất cùng thông tin giao dịch hoặc rỗng, 200 |
+| POST | `/payment/gateway/create-url` | DTO | Cổng, tiền, ví hoặc đơn, URL quay về | URL, QR và tham chiếu, 200 |
+| GET, POST | `/payment/webhooks/vnpay` | Chữ ký IPN | Thông báo VNPay | Phản hồi cho cổng, 200 |
+| POST | `/payment/webhooks/momo` | Chữ ký IPN | Thông báo MoMo | Phản hồi cho cổng, 200 |
+| GET | `/payment/webhooks/vnpay-return` | Query | Kết quả từ cổng | Kết quả điều hướng, 200 |
+| POST | `/payment/webhooks/simulate` | Môi trường | Dữ liệu thử | Kết quả mô phỏng, 200 hoặc 404 ở production |
+| POST | [/wallets](../../../backend/apps/payment-service/src/modules/ledger/wallet.controller.ts), `/wallets/topup` | DTO | Thông tin tạo ví hoặc nạp tiền | Ví hoặc giao dịch, 201 |
+| GET | `/wallets/:id`, `/wallets/owner/:ownerId` | Định danh | Ví hoặc chủ và loại chủ | Số dư và sao kê, 200 |
+| POST | `/wallets/withdraw` | DTO và số dư | Ví, đối tác, tiền, tài khoản nhận | Yêu cầu, 201 hoặc 400, 404 |
+| GET | `/wallets/withdrawals`, `/wallets/withdrawals/:id` | Bộ lọc hoặc ID | Phân trang, trạng thái hoặc mã yêu cầu | Danh sách hoặc chi tiết, 200 |
+| PATCH | `/wallets/withdrawals/:id/approve`, `/wallets/withdrawals/:id/reject` | Trạng thái | Mã chuyển khoản hoặc lý do từ chối | Yêu cầu cập nhật, 200 hoặc 400, 404, 409 |
+| POST, GET | [/ledger/transactions](../../../backend/apps/payment-service/src/modules/ledger/ledger.controller.ts), `/ledger/transactions/:code` | DTO hoặc mã | Bút toán hoặc mã giao dịch | Ghi sổ 201 hoặc tra cứu 200 |
+| GET | [/internal/ledger/platform-summary](../../../backend/apps/payment-service/src/modules/ledger/ledger.internal.controller.ts) | Nội bộ | Phân trang | Tổng hợp ví sàn, 200 |
+| POST | `/internal/ledger/settle-trip`, `/internal/ledger/dispute-refund` | Nội bộ | Dữ liệu chuyến hoặc khiếu nại | Kết quả phí hoặc hoàn tiền, 201 |

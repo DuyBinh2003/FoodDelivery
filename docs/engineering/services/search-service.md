@@ -1,123 +1,45 @@
-# Kiến trúc Tìm kiếm & Lọc thông minh (Smart Search Service)
+# Search Service · Tìm quán và món
 
-[Tra cứu nghiệp vụ](../../business/ordering/cart.md) · [Danh mục dịch vụ](README.md)
+[Tìm và chọn món](../../business/ordering/cart.md) · [Trang chủ và thực đơn](../flows/customer/homepage-revamp.md) · [Danh mục dịch vụ](README.md)
 
-Tài liệu này mô tả chi tiết về cách hệ thống tích hợp Elasticsearch (v8) để phục vụ tính năng Tìm kiếm Thông minh (Smart Search) cho các nhà hàng và món ăn, bao gồm Dual-Indexing, Bộ xử lý tiếng Việt, Thuật toán Xếp hạng Đa tiêu chí, và Gợi ý Tìm kiếm thời gian thực.
+Search chạy ở cổng **4006** trong Compose. [Gateway](../../../gateway/conf.d/routes.conf) chuyển `/api/search` tới [controller](../../../backend/apps/search-service/src/modules/search/search.controller.ts). [Restaurant](restaurant-service.md) sở hữu thực đơn, giờ bán và tình trạng quán. Search lưu bản sao để truy vấn, nên cần kiểm tra nguồn khi kết quả tìm kiếm khác với màn hình quán.
 
----
+## Dữ liệu được đọc ở đâu?
 
-## 1. Mục Tiêu Kiến Trúc
-- **Dual Indexing**: Lưu trữ và tìm kiếm độc lập cả Nhà hàng (`restaurants`) và Món ăn (`menu_items`) trong Elasticsearch với độ trễ phản hồi $< 30\text{ms}$.
-- **Hỗ trợ Tiếng Việt Toàn diện**: Tích hợp Custom Analyzer (`vi_analyzer`, `autocomplete_analyzer`) với token filter `asciifolding` (tìm không dấu ra có dấu), loại bỏ stopwords ẩm thực ("quán", "tiệm", "cửa hàng"), và `edge_ngram` cho tìm kiếm tiền tố.
-- **Multi-Factor Geo-Relevance Ranking**: Sử dụng `function_score` kết hợp độ liên quan từ khóa (BM25), hàm suy giảm khoảng cách (`gauss` decay), và điểm đánh giá (`rating`).
-- **Real-time Autocomplete Suggestions**: Cung cấp endpoint gợi ý từ khóa, món ăn và quán ăn theo thời gian thực.
-- **Trải nghiệm Frontend Anti-Slop**: Loading spinner 2 tầng (`isDebouncing` + `isFetching`), AbortController chống race condition và quản lý lịch sử tìm kiếm cục bộ (LocalStorage).
-
----
-
-## 2. Thiết Kế Chỉ Mục Elasticsearch (Dual-Index Mapping)
-
-### 2.1. Cấu hình Analyzer Tiếng Việt
-```json
-{
-  "settings": {
-    "analysis": {
-      "filter": {
-        "vietnamese_stop": {
-          "type": "stop",
-          "stopwords": ["quán", "tiệm", "cửa hàng", "và", "ở"]
-        },
-        "edge_ngram_filter": {
-          "type": "edge_ngram",
-          "min_gram": 2,
-          "max_gram": 20
-        }
-      },
-      "analyzer": {
-        "vi_analyzer": {
-          "type": "custom",
-          "tokenizer": "standard",
-          "filter": ["lowercase", "asciifolding", "vietnamese_stop"]
-        },
-        "autocomplete_analyzer": {
-          "type": "custom",
-          "tokenizer": "standard",
-          "filter": ["lowercase", "asciifolding", "edge_ngram_filter"]
-        }
-      }
-    }
-  }
-}
+```mermaid
+flowchart LR
+  UI[Trang thực đơn] --> S[Search]
+  S -->|Tìm món theo nhóm quán| E[(Elasticsearch)]
+  S -->|Đọc danh mục, nhãn hoặc truy vấn dự phòng| R[Restaurant]
+  R -->|Đồng bộ quán và món qua HTTP| I[Bộ lập chỉ mục của Search]
+  I --> E
 ```
 
-### 2.2. Index `restaurants`
-| Field | Type | Description |
-| :--- | :--- | :--- |
-| `id` | `keyword` | UUID định danh nhà hàng |
-| `name` | `text` | Tên nhà hàng (analyzer: `vi_analyzer`, subfield: `autocomplete`) |
-| `location` | `geo_point` | Tọa độ `(lat, lon)` để lọc khoảng cách và tính hàm suy giảm `gauss` |
-| `rating` | `float` | Điểm đánh giá trung bình |
-| `total_reviews` | `integer` | Tổng lượt đánh giá |
-| `is_active` | `boolean` | Trạng thái hoạt động của quán |
-| `categories` | `keyword` | Danh sách danh mục (Phở, Cơm, Trà sữa...) |
-| `tags` | `keyword` | Danh sách thẻ tag |
-| `suggest` | `completion` | Hỗ trợ Completion Suggester |
+- [ElasticsearchRepository](../../../backend/apps/search-service/src/modules/search/repositories/elasticsearch.repository.ts) định nghĩa hai chỉ mục. `restaurants` chứa tên, tọa độ, danh mục, điểm, trạng thái hoạt động và thông tin khuyến mãi của quán. `menu_items` chứa mã quán, tên món, giá, tình trạng bán, nhãn và thông tin quán dùng khi gom nhóm. Tên dùng `vi_analyzer` và trường con `autocomplete`. Các tùy chọn món được lưu nhưng không lập chỉ mục riêng.
+- Khi khởi động, `syncFromRestaurantServiceIfEmpty` gọi đồng bộ nếu ít nhất một chỉ mục có số bản ghi bằng 0. [Đồng bộ toàn bộ](../../../backend/apps/search-service/src/modules/search/usecases/sync-restaurant-index.usecase.ts) đọc `/restaurants` rồi đọc món của từng quán. `synced` đếm số quán. Cần kiểm tra cả món theo mã vì một lần tải thực đơn có thể thất bại.
+- [RestaurantSubscriber](../../../backend/apps/search-service/src/modules/search/restaurant.subscriber.ts) chưa xử lý sự kiện. Có đường cập nhật từng bản ghi qua HTTP, nhưng riêng sự tồn tại của đường này chưa chứng minh mọi lần đổi giá hoặc tắt món đều được chuyển ngay sang Search.
 
-### 2.3. Index `menu_items`
-| Field | Type | Description |
-| :--- | :--- | :--- |
-| `id` | `keyword` | UUID định danh món ăn |
-| `restaurant_id` | `keyword` | UUID nhà hàng sở hữu |
-| `restaurant_name` | `text` | Tên nhà hàng (analyzer: `vi_analyzer`) |
-| `name` | `text` | Tên món ăn (analyzer: `vi_analyzer`, subfield: `autocomplete`) |
-| `description` | `text` | Mô tả chi tiết món ăn |
-| `price` | `double` | Giá niêm yết |
-| `is_available` | `boolean` | Còn món / Hết món |
-| `tags` | `keyword` | Tags món ăn (Món Nước, Bò, Bán Chạy...) |
-| `location` | `geo_point` | Tọa độ nhà hàng (đồng bộ từ quán) |
-| `rating` | `float` | Điểm đánh giá nhà hàng |
+## Đường dẫn bên trong dịch vụ
 
----
+Các đường dẫn dưới đây theo sau `/search`. Controller không khai báo guard cho các handler này. Mã thành công theo mặc định NestJS. Đối chiếu riêng [DTO truy vấn](../../../backend/apps/search-service/src/modules/search/dto/search-query.dto.ts) và [DTO cập nhật](../../../backend/apps/search-service/src/modules/search/dto/projection.dto.ts).
 
-## 3. Danh Sách API (Search Endpoints)
+| Method | Đường dẫn | Đầu vào | Kết quả | HTTP |
+| --- | --- | --- | --- | --- |
+| GET | `/suggestions` | Từ khóa và tọa độ nếu có | Từ gợi ý, món, quán | 200, 400 |
+| GET | `/menu/paginated` | Bộ lọc, trang và giới hạn 1–30 | `sections`, `pagination`, `isFallback` | 200, 400 |
+| GET | `/menu` | Bộ lọc | Nhóm món theo quán | 200, 400 |
+| GET | `/restaurants` | Bộ lọc | Quán từ Elasticsearch | 200, 400 |
+| GET | `/discover/restaurants` | Query chuyển tiếp | JSON đọc trực tiếp từ Restaurant | 200, 503 nếu thiếu URL |
+| GET | `/categories`, `/tags` | Không | Danh mục hoặc nhãn | 200 |
+| POST | `/sync` | Không | Số quán đã ghi, có thể kèm `error` | 201 |
+| PATCH | `/internal/restaurants/:id/rating` | Mã quán, `rating` | Mã quán và điểm | 200 |
+| PATCH | `/internal/search/projection/menu-items/:id` | Mã món và các trường cập nhật | Mã và dữ liệu gửi cập nhật | 200 |
+| PATCH | `/internal/search/projection/restaurants/:id` | Mã quán và các trường cập nhật | Mã và dữ liệu gửi cập nhật | 200 |
 
-### 3.1. Gợi ý Tìm kiếm Thời Gian Thực (`GET /search/suggestions`)
-- **Query params**: `q` (bắt buộc, $\ge 2$ ký tự), `lat`, `lon` (tùy chọn).
-- **Phản hồi**:
-```json
-{
-  "keywords": ["Phở Biên Hòa", "Phở Gà", "Phở Bò Chín"],
-  "dishes": [
-    {
-      "id": "e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a13",
-      "name": "Phở Gà",
-      "price": 50000,
-      "restaurant_id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
-      "restaurant_name": "Phở Biên Hòa"
-    }
-  ],
-  "restaurants": [
-    {
-      "id": "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
-      "name": "Phở Biên Hòa",
-      "rating": 4.5,
-      "distance_km": 1.2
-    }
-  ]
-}
-```
+## Đọc kết quả khi gặp lỗi
 
-### 3.2. Tìm kiếm Thực Đơn / Món Ăn (`GET /search/menu`)
-- **Query params**: `q`, `categories`, `tags`, `lat`, `lon`, `radius`, `sort_by`.
-- **Cơ chế**: Truy vấn trực tiếp index `menu_items` trong Elasticsearch. Tự động nhóm các món ăn theo từng nhà hàng và trả về danh sách `MenuSectionResult[]`. Fallback an toàn sang `SearchReadRepository` nếu index món chưa được tải.
+[SearchMenuUseCase](../../../backend/apps/search-service/src/modules/search/usecases/search-menu.usecase.ts) phân trang theo quán. Khi truy vấn phân trang Elasticsearch lỗi, [SearchReadRepository](../../../backend/apps/search-service/src/modules/search/repositories/search.read.repository.ts) gọi Restaurant để lấy trang quán và các món tương ứng. Kết quả có thể chứa dữ liệu thật cùng `isFallback: true`.
 
-### 3.3. Tìm kiếm Nhà Hàng (`GET /search/restaurants`)
-- **Query params**: `q`, `categories`, `tags`, `rating`, `freeship`, `open_only`, `sort_by` (`relevance` | `distance` | `rating`), `lat`, `lon`, `radius`.
-- **Cơ chế**: Query DSL `function_score` kết hợp:
-  - `multi_match` trên `name^3`, `name.autocomplete^2`, `categories^2`, `tags`.
-  - `geo_distance` filter theo bán kính người dùng.
-  - `gauss` decay trên `location` (bán kính 3km, decay 0.5, weight 2.0).
-  - `field_value_factor` trên `rating` (sqrt modifier, weight 1.5).
+Khi circuit breaker trả kết quả dự phòng, `/menu/paginated` trả danh sách rỗng kèm cờ và thông báo. Hai đường cũ `/menu` và `/restaurants` có dữ liệu mẫu đặt sẵn trong controller. Trước khi kết luận quán đang bán, kiểm tra `isFallback`, `circuitStatus` và dữ liệu từ Restaurant.
 
-### 3.4. Kích hoạt Đồng bộ Thủ công (`POST /search/sync`)
-- Đồng bộ toàn bộ nhà hàng và menu items từ `restaurant-service` sang 2 index Elasticsearch.
+[Kiểm thử tìm kiếm](../../../backend/apps/search-service/src/modules/search/tests/smart-search.spec.ts) · [Phân trang và chỉ mục món](../../../backend/apps/search-service/src/modules/search/tests/menu-pagination-and-dish-projection.spec.ts) · [Cập nhật từng bản ghi](../../../backend/apps/search-service/src/modules/search/tests/cqrs-projection.spec.ts) · [Hiển thị khi dịch vụ suy giảm](../../../frontend/src/features/search/tests/circuit-breaker-degradation.test.ts)

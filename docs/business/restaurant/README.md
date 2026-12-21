@@ -2,7 +2,13 @@
 
 [Hành trình đơn hàng](../overview.md) · [Tra theo vai trò](../README.md)
 
-Nhà hàng quản lý món bán và lựa chọn đi kèm. Khi có đơn, quán kiểm tra yêu cầu của khách, chuẩn bị từng món và báo khi đã sẵn sàng bàn giao.
+Sau khi [quán được kích hoạt](../account/partners.md), chủ quán thiết lập giờ bán, giá, kích cỡ và phần thêm của từng món. Khi hết món, quán đánh dấu hết hàng. Ngoài giờ bán, quán không nhận đơn mới.
+
+**Ví dụ.** Quán bán đến 14 giờ và mở lại lúc 17 giờ. Khách xem món lúc 13 giờ 55 nhưng đặt lúc 14 giờ 05 thì quán không nhận đơn đó.
+
+## Xử lý đơn tại bếp
+
+Khi có đơn, quán kiểm tra yêu cầu của khách, chuẩn bị từng món và báo khi đã sẵn sàng bàn giao.
 
 | Lúc nào | Cần đối chiếu |
 | --- | --- |
@@ -12,6 +18,10 @@ Nhà hàng quản lý món bán và lựa chọn đi kèm. Khi có đơn, quán 
 
 Khi quán áp dụng ưu đãi, xem [mã giảm giá](../promotions/vouchers.md) để phân biệt giảm vào món với giảm phí giao.
 
+## Đọc báo cáo của quán
+
+Chủ quán chọn ngày, tuần hoặc tháng để kiểm tra doanh thu và số thực nhận sau chiết khấu nền tảng. Khi đối chiếu, dùng cùng kỳ báo cáo và kiểm tra khoản chiết khấu trước khi kết luận thiếu tiền. Để biết khoản nào đã chuyển về ngân hàng, tra [yêu cầu rút tiền](../payment/withdrawals.md).
+
 ## Dành cho dev
 
-[Restaurant Service](../../engineering/services/restaurant-service.md) · [Cổng nhà hàng](../../engineering/flows/partner/merchant-partner-portal.md) · [Thực đơn](../../../backend/apps/restaurant-service/src/modules/restaurants/restaurants.controller.ts) · [Test giờ mở cửa](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/operating-hours.spec.ts)
+[Restaurant Service](../../engineering/services/restaurant-service.md) · [Cổng nhà hàng](../../engineering/flows/partner/merchant-partner-portal.md) · [Thực đơn](../../../backend/apps/restaurant-service/src/modules/restaurants/restaurants.controller.ts) · [Test tùy chọn món](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/restaurant-menu-options.spec.ts) · [Test giờ mở cửa](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/operating-hours.spec.ts)

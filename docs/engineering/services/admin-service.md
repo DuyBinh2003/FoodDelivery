@@ -1,71 +1,62 @@
 # Admin Service
 
-[Tra cứu nghiệp vụ](../../business/customer-support/README.md) · [Danh mục dịch vụ](README.md)
+[Tra cứu và xét duyệt](../../business/administration/README.md) · [Khiếu nại](../../business/customer-support/README.md) · [Tích hợp màn hình](../flows/admin/admin-portal.md) · [Danh mục dịch vụ](README.md)
 
-## Tổng quan
-Admin Service là phân hệ lõi đóng vai trò **Admin BFF (Backend-For-Frontend)** để quản lý toàn bộ hoạt động của nền tảng Food Delivery. Nó cung cấp các công cụ kiểm soát kinh doanh, vận hành, giám sát ví doanh thu nền tảng và quản lý rủi ro cho Quản trị viên (`ADMIN`).
+Admin Service (cổng `4002`) tổng hợp báo cáo và tra cứu từ User, Restaurant, Order và Payment. Dịch vụ lưu cấu hình cùng phiếu khiếu nại. [User Service](user-service.md) lưu kết quả xét duyệt đối tác. [Gateway](../../../gateway/conf.d/routes.conf) chuyển `/api/admin` và `/api/disputes` tới đây.
 
-## Tính Năng Cốt Lõi
-1. **Ví Doanh Thu Nền Tảng & Sổ Cái Kép (Platform Treasury & Double-Entry Ledger):**
-   - Quản lý tài khoản doanh thu nền tảng `SYS_REVENUE_PLATFORM_COMMISSION` tại `payment-service`.
-   - Thu nhận dòng tiền hoa hồng tự động: chiết khấu từ đơn món ăn của nhà hàng (`RESTAURANT_COMMISSION_RATE` 15-20%) và chiết khấu cuốc xe giao hàng của tài xế (`DRIVER_FEE_RATE` 10%).
-   - Cung cấp số dư khả dụng, biến động số dư theo thời gian, phân tích nguồn thu, và danh sách bút toán sổ cái kép minh bạch (`t_ledger_transaction`, `t_ledger_entry`).
-2. **BFF Dashboard & Trực Quan Hóa (Data Visualization):**
-   - Tổng hợp dữ liệu chỉ số từ `user-service`, `restaurant-service`, `order-service` và `payment-service`.
-   - Cung cấp dữ liệu chuỗi thời gian (Timeseries) và phân bổ trạng thái đơn theo khoảng thời gian (`7d`, `30d`, `all`).
-   - Tích hợp cơ chế **Graceful Degradation**: nếu luồng dữ liệu thời gian thực từ Order Service gián đoạn, hệ thống tự động trả về số liệu snapshot an toàn mà không làm lỗi giao diện người dùng.
-3. **Quản Lý Giao Dịch & Cuốc Xe (Transactions & Trips Management):**
-   - Tra cứu, phân trang, lọc theo trạng thái (`PENDING`, `COOKING`, `READY_FOR_PICKUP`, `DELIVERING`, `COMPLETED`, `CANCELLED`).
-   - Theo dõi cự ly di chuyển GPS Haversine (`distance_km`), tài xế phụ trách và lộ trình đơn hàng.
-4. **Quản Lý Tài Nguyên Gốc (Master Resources Management):**
-   - Quản lý tài khoản người dùng (`m_user`) và đối tác tài xế (`m_driver_profile` kèm biển số xe, loại phương tiện, trạng thái trực tuyến).
-   - Quản lý danh sách nhà hàng đối tác (`m_restaurant`), địa chỉ, xếp hạng đánh giá và trạng thái mở bán (`is_active`).
-5. **Quản Lý Xét Duyệt & Cấu Hình Tài Chính (Approvals & System Config):**
-   - Gatekeeper thẩm định hồ sơ mở quán và tài xế đối tác.
-   - Quản lý các biến số kinh doanh thông qua bảng `m_system_config` (`RESTAURANT_COMMISSION_RATE`, `DRIVER_FEE_RATE`, `TAX_RATE`).
+## API và quyền
 
-## Danh Sách API (RESTful)
+Các đường dẫn dưới đây tính từ gốc service. [AdminController](../../../backend/apps/admin-service/src/modules/admin/admin.controller.ts) dùng `JwtAuthGuard` và `RolesGuard` với vai trò `ADMIN`. [DisputeController](../../../backend/apps/admin-service/src/modules/admin/dispute.controller.ts) kiểm tra JWT trên từng API. Thiếu phiên hợp lệ có thể trả 401, sai quyền trả 403. Các mã trong bảng mô tả từng thao tác với phiên hợp lệ.
 
-Tất cả các API dưới đây đều yêu cầu Authentication (JWT) và Authorization với Role là `ADMIN`.
+| Method | URL | Guard | Đầu vào | Đầu ra và mã HTTP |
+| --- | --- | --- | --- | --- |
+| GET | `/admin/metrics/dashboard` | JWT + ADMIN | Không | 200 số liệu tổng hợp |
+| GET | `/admin/analytics/dashboard` | JWT + ADMIN | range gồm 7d, 30d hoặc all | 200 tổng hợp, chuỗi thời gian, phân bố trạng thái, nguồn thu |
+| GET | `/admin/wallet/summary` | JWT + ADMIN | page, limit | 200 số dư và giao dịch nền tảng |
+| GET | `/admin/orders`, `/admin/drivers`, `/admin/restaurants` | JWT + ADMIN | page, limit, status, search | 200 danh sách phân trang |
+| GET | `/admin/users` | JWT + ADMIN | page, limit, role, search | 200 danh sách tài khoản |
+| GET | `/admin/approvals/pending` | JWT + ADMIN | Không | 200 hai nhóm hồ sơ quán và tài xế |
+| POST | `/admin/approvals/:id/review` | JWT + ADMIN | id hồ sơ, [status, review_message](../../../backend/apps/admin-service/src/modules/admin/dto/review-approval.dto.ts) | 201 kết quả, 400 khi User Service trả lỗi HTTP |
+| POST | `/admin/approvals/restaurant/:id/approve`, `/admin/approvals/restaurant/:id/reject` | JWT + ADMIN | id hồ sơ đăng ký, review_message tùy chọn | 201 kết quả, 400 khi User Service trả lỗi HTTP |
+| POST | `/admin/approvals/driver/:id/approve`, `/admin/approvals/driver/:id/reject` | JWT + ADMIN | id hồ sơ đăng ký, review_message tùy chọn | 201 kết quả, 400 khi User Service trả lỗi HTTP |
+| GET | `/admin/configs` | JWT + ADMIN | Không | 200 danh sách cấu hình |
+| PUT | `/admin/configs` | JWT + ADMIN | key, value | 200 cấu hình đã lưu |
+| PUT | `/admin/configs/bulk` | JWT + ADMIN | [configs gồm các cặp key, value](../../../backend/apps/admin-service/src/modules/admin/dto/update-system-config.dto.ts) | 200 các bản ghi đã lưu |
+| POST | `/disputes` | JWT | [Đơn, khách, lý do, mô tả và ảnh tùy chọn](../../../backend/apps/admin-service/src/modules/admin/dto/create-dispute.dto.ts) | 201 phiếu, 400 dữ liệu hoặc thời hạn, 404 không đọc được đơn |
+| GET | `/disputes/my-disputes` | JWT | page, limit | 200 phiếu của tài khoản |
+| GET | `/disputes/:id` | JWT | UUID phiếu | 200 chi tiết cho chủ phiếu hoặc admin, 403 sai quyền, 404 thiếu phiếu |
+| GET | `/admin/disputes` | JWT + ADMIN | page, limit, status, orderId, customerId | 200 danh sách phiếu |
+| GET | `/admin/disputes/:id/details` | JWT + ADMIN | id phiếu | 200 phiếu, đơn, bằng chứng giao hàng, 404 thiếu phiếu |
+| PATCH | `/admin/disputes/:id/resolve` | JWT + ADMIN | [Hình thức xử lý, tiền, bên chịu phí, ghi chú](../../../backend/apps/admin-service/src/modules/admin/dto/resolve-dispute.dto.ts) | 200 kết quả, 400 lỗi hoàn tiền, 404 thiếu phiếu, 409 đã xử lý |
+| PATCH | `/admin/disputes/:id/reject` | JWT + ADMIN | notes, assigned_cs_id tùy chọn | 200 phiếu bị từ chối, 404 thiếu phiếu, 409 đã xử lý |
 
-| Endpoint | Method | Mô tả |
-| :--- | :---: | :--- |
-| `/admin/metrics/dashboard` | `GET` | Lấy dữ liệu thống kê tổng quát (Total GMV, Orders, Users, Drivers, Restaurants, Treasury Balance). |
-| `/admin/analytics/dashboard` | `GET` | Lấy dữ liệu phân tích trực quan hóa (Timeseries, Status Distribution, Revenue Breakdown) theo query `?range=7d\|30d\|all`. |
-| `/admin/wallet/summary` | `GET` | Lấy thông tin ví doanh thu nền tảng, số dư khả dụng và danh sách bút toán sổ cái kép (phân trang). |
-| `/admin/orders` | `GET` | Lấy danh sách đơn hàng & cuốc xe (hỗ trợ phân trang, lọc `status`, tìm kiếm `search`). |
-| `/admin/users` | `GET` | Lấy danh sách người dùng thành viên (phân trang, lọc `role`, tìm kiếm `search`). |
-| `/admin/drivers` | `GET` | Lấy danh sách đối tác tài xế (phân trang, lọc `status`, tìm kiếm `search`). |
-| `/admin/restaurants` | `GET` | Lấy danh sách quán ăn đối tác (phân trang, lọc `status`, tìm kiếm `search`). |
-| `/admin/approvals/pending` | `GET` | Lấy danh sách hồ sơ (Tài xế + Nhà hàng) đang chờ duyệt (`PENDING`). |
-| `/admin/approvals/restaurant/:id/approve` | `POST` | Xác nhận duyệt hồ sơ nhà hàng. Chuyển status thành `APPROVED`. |
-| `/admin/approvals/restaurant/:id/reject` | `POST` | Từ chối hồ sơ nhà hàng. Chuyển status thành `REJECTED`. |
-| `/admin/approvals/driver/:id/approve` | `POST` | Xác nhận duyệt hồ sơ tài xế. Chuyển status thành `APPROVED`. |
-| `/admin/approvals/driver/:id/reject` | `POST` | Từ chối hồ sơ tài xế. Chuyển status thành `REJECTED`. |
-| `/admin/configs` | `GET` | Lấy toàn bộ danh sách cấu hình hệ thống (Finance, Operations, Pagination, System Flags). |
-| `/admin/configs` | `PUT` | Cập nhật giá trị đơn lẻ của một cấu hình (`key`, `value`). |
-| `/admin/configs/bulk` | `PUT` | Cập nhật hàng loạt nhiều cấu hình hệ thống (`configs: Array<{ key, value }>`) trong một transaction nguyên tử. |
+## Nguồn số liệu báo cáo
 
-## Hệ Thống Cấu Hình Toàn Diện (`m_system_config`)
-Bảng `m_system_config` trong schema `public` lưu trữ 11 biến số nền tảng phục vụ 4 nhóm chuyên sâu:
+[AdminService](../../../backend/apps/admin-service/src/modules/admin/admin.service.ts) gọi các nguồn song song. Khi kiểm chứng báo cáo, phân biệt từng chỉ tiêu và phạm vi thời gian.
 
-1. **💰 Tài chính & Thuế (Finance & Rates):**
-   - `RESTAURANT_COMMISSION_RATE` (Mặc định: `20%`): Tỷ lệ hoa hồng chiết khấu nhà hàng.
-   - `DRIVER_FEE_RATE` (Mặc định: `10%`): Tỷ lệ phí nền tảng trích thu từ cuốc xe tài xế.
-   - `TAX_RATE` (Mặc định: `8%`): Thuế suất VAT áp dụng cho giao dịch.
-   - `BASE_DELIVERY_FEE_VND` (Mặc định: `15.000 VNĐ`): Mức cước phí giao hàng cơ sở tối thiểu.
-   - `MIN_ORDER_AMOUNT_VND` (Mặc định: `20.000 VNĐ`): Giá trị đơn hàng tối thiểu khách được phép đặt.
-2. **🛵 Vận hành & Điều phối (Operations & Dispatch):**
-   - `MAX_DELIVERY_RADIUS_KM` (Mặc định: `15 km`): Bán kính giao hàng tối đa giữa quán và khách.
-   - `DRIVER_ACCEPT_TIMEOUT_SECONDS` (Mặc định: `30s`): Thời gian đếm ngược tài xế phản hồi nhận cuốc.
-   - `AUTO_CANCEL_UNACCEPTED_ORDER_MINUTES` (Mặc định: `15 phút`): Thời gian tự hủy đơn nếu không có quán hoặc tài xế nhận.
-3. **📄 Phân trang & Giới hạn (Pagination & Limits):**
-   - `DEFAULT_PAGE_SIZE` (Mặc định: `15 dòng/trang`): Kích thước phân trang mặc định cho các danh sách (Orders, Users, Drivers, Restaurants, Wallet).
-   - `MAX_EXPORT_LIMIT` (Mặc định: `500 dòng`): Giới hạn tối đa số bản ghi khi trích xuất dữ liệu.
-4. **🛡️ Hệ thống & Bảo mật (System Flags):**
-   - `MAINTENANCE_MODE` (Mặc định: `false`): Chế độ bảo trì hệ thống toàn sàn.
-   - `AUTO_APPROVE_PARTNERS` (Mặc định: `false`): Tự động phê duyệt hồ sơ đối tác khi đăng ký mới.
+| Chỉ tiêu | Nguồn thực tế |
+| --- | --- |
+| Số người dùng, tài xế, quán, đơn và tổng giá trị đơn | `getDashboardMetrics` lấy số tổng từ User, Restaurant và Order. Tham số `range` chỉ chuyển vào truy vấn chuỗi thời gian của Order. |
+| Số đơn và doanh thu sàn theo ngày | Order cung cấp `/internal/orders/analytics-timeseries`. Admin ước tính `platform_revenue` bằng `Math.round(gmv * 0.15 + completed_orders * 2500)`. |
+| Tổng thu, số dư và tỷ trọng hoa hồng | Payment cung cấp `/internal/ledger/platform-summary`. Đối chiếu [sổ cái](payment-service.md) khi cần số tiền đã ghi nhận. |
 
-## Database Schema
-- **Bảng `m_system_config` (Schema `public`):** `id`, `config_key`, `config_value`, `description`.
-- **Trường `verification_status`:** Thêm vào bảng `m_driver_profile` và `m_restaurant` để hỗ trợ flow xét duyệt.
+Khi một nguồn lỗi, chỉ tiêu có thể về 0, danh sách có thể rỗng. `isRealtimeDegraded` chỉ bật ở một số nhánh bắt lỗi của `getDashboardAnalytics`. Phản hồi 200 và cờ false chưa đủ xác nhận mọi nguồn đều phản hồi thành công. Xem [test báo cáo và ví](../../../backend/apps/admin-service/src/modules/admin/tests/admin-analytics-and-wallet.spec.ts).
+
+## Cấu hình và hiệu lực
+
+| Bảng | Khóa, kiểu và ràng buộc | Chức năng |
+| --- | --- | --- |
+| [public.m_system_config](../../../backend/apps/admin-service/src/modules/admin/entities/system-config.entity.ts) | id UUID, config_key varchar duy nhất, config_value varchar | Lưu tham số dạng chuỗi |
+| [schema_admin.t_order_dispute](../../../backend/apps/admin-service/src/modules/admin/entities/order-dispute.entity.ts) | id, order_id, customer_id dạng UUID, evidence_images JSONB, refund_amount numeric(15,2) | Lưu phiếu, bằng chứng và kết quả xử lý |
+
+`getConfigs` đối chiếu danh sách mặc định trong [AdminService](../../../backend/apps/admin-service/src/modules/admin/admin.service.ts) và thử thêm các khóa thiếu khi đọc. `updateBulkConfigs` lưu tuần tự. Nếu một lần lưu bị lỗi, các khóa trước có thể đã thay đổi. Đọc lại từng khóa khi kiểm tra kết quả.
+
+Ví dụ, `BASE_DELIVERY_FEE_VND` có thể thay đổi trong cấu hình. [Checkout](../../../frontend/src/app/checkout/page.tsx) và [tạo đơn](../../../backend/apps/order-service/src/modules/orders/usecases/create-order.usecase.ts) vẫn gán trực tiếp `15000` tại hai nơi. Đối chiếu [quy tắc phí giao](../../business/ordering/checkout.md) riêng với hành vi này. [Test cấu hình](../../../backend/apps/admin-service/src/modules/admin/tests/admin-system-configs.spec.ts) chỉ chứng minh phần lưu và đọc phía Admin. Các khóa như `MIN_ORDER_AMOUNT_VND` và `AUTO_APPROVE_PARTNERS` cũng cần kiểm tra tại nơi sử dụng trước khi kết luận về hiệu lực.
+
+## Khiếu nại và bồi hoàn
+
+1. `createDispute` đọc đơn từ Order. Với đơn `COMPLETED`, code tính mốc 24 giờ theo `updated_at` hoặc `created_at` nếu thiếu thời điểm cập nhật. Khi truy vấn đơn lỗi, API cũng có thể trả 404.
+2. `getDisputeDetails` lấy đơn và ảnh song song. Lỗi đọc có thể cho `order = null` hoặc `driverProofs = []`. Lời gọi bằng chứng dùng `/dispatch/proofs/:id`, trong khi [Delivery Controller](../../../backend/apps/delivery-service/src/modules/dispatch/dispatch.controller.ts) khai báo `/delivery/orders/:orderId/proof`. Cần kiểm tra phản hồi gốc trước khi kết luận thiếu ảnh.
+3. `resolveDispute` nhận phiếu `OPEN` hoặc `INVESTIGATING`. Khi từ chối, service lưu `REJECTED`. Với hoàn tiền, service gọi Payment trước, sau đó có thể yêu cầu Order hủy đơn còn hoạt động và lưu `RESOLVED`. Kết quả hủy phải kiểm tra riêng vì lời gọi hủy lỗi vẫn có thể dẫn tới phiếu đã xử lý.
+
+[Test xử lý khiếu nại](../../../backend/apps/admin-service/src/modules/admin/tests/dispute-resolution.spec.ts) kiểm tra nhánh xử lý trong service với đầu gọi ngoài được giả lập.

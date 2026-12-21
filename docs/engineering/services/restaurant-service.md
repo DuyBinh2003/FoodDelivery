@@ -1,85 +1,50 @@
-# Restaurant Service
+# Restaurant Service · Quán, thực đơn và giờ bán
 
-[Tra cứu nghiệp vụ](../../business/restaurant/README.md) · [Danh mục dịch vụ](README.md)
+[Quản lý quán](../../business/restaurant/README.md) · [Hồ sơ đối tác](../../business/account/partners.md) · [Cổng nhà hàng](../flows/partner/merchant-partner-portal.md) · [Danh mục dịch vụ](README.md)
 
-## 1. Tổng quan
-Restaurant Service là microservice phụ trách quản lý dữ liệu đối tác nhà hàng, thực đơn (Menu Items), danh mục ẩm thực (Categories), nhãn đặc trưng (Tags), và trạng thái hoạt động mở/đóng cửa (`is_active`) của nhà hàng trên nền tảng Food Delivery.
+Dịch vụ chạy ở cổng **4003** trong Compose. Quán và món nằm trong `schema_restaurant`. [Search](search-service.md) giữ bản sao để tìm kiếm. [Order](order-service.md) quản lý đơn và đọc trạng thái quán ở hai thời điểm khác nhau.
 
----
+## Kiểm tra quán có thể nhận đơn
 
-## 2. Tính Năng Cốt Lõi
-1. **Quản lý Hồ sơ Nhà hàng (Restaurant Profile):**
-   - Tên quán, địa chỉ, vị trí tọa độ (lat/lon), đánh giá (rating), trạng thái duyệt hồ sơ (`verification_status`).
-   - Liên kết nhiều danh mục ẩm thực (`m_restaurant_category`: Phở, Bún Bò, Giải khát...).
-2. **Kênh Đối tác / Chủ Nhà hàng (Partner / Merchant Portal):**
-   - Bật/tắt mở bán nhận đơn theo thời gian thực (`is_active: boolean`).
-   - Quản lý thực đơn: Thêm mới, chỉnh sửa giá cả (VNĐ), đổi trạng thái Còn/Hết hàng (`is_available`), gán nhãn tags (`m_menu_item_tag`), phân loại danh mục (`m_category`), và xóa món (Soft Delete).
-   - Bảo mật: Xác thực qua `JwtAuthGuard` và kiểm tra quyền sở hữu (`restaurant.owner_id === req.user.id`).
-3. **Bảo vệ luồng đặt món (Order Protection Integration):**
-   - Cung cấp endpoint nội bộ `GET /internal/restaurants/:id/status` cho `order-service` (`ValidateCartUseCase`).
-   - Khi nhà hàng đang tạm đóng cửa (`is_active = false`), đơn hàng sẽ bị từ chối ngay lập tức để tránh phát sinh đơn ngoài giờ hoạt động.
+| Khi nào | Dữ liệu đọc | Cách xử lý |
+| --- | --- | --- |
+| [Kiểm tra giỏ](../../../backend/apps/order-service/src/modules/orders/usecases/validate-cart.usecase.ts) | `/internal/restaurants/:id/status` và `/menu` của cùng quán | Kiểm tra `is_active`, mã món và `is_available`. Nếu không đọc được trạng thái, luồng vẫn thử đọc thực đơn. |
+| [Tạo đơn](../../../backend/apps/order-service/src/modules/orders/usecases/create-order.usecase.ts) | `/internal/restaurants/:id/operating-status` | Chặn khi nhận được `isOpen: false`. Lỗi kết nối hay phản hồi HTTP không thành công ở bước đọc trạng thái có thể cho phép luồng tiếp tục. |
 
----
+[Kiểm tra giờ](../../../backend/apps/restaurant-service/src/modules/restaurants/usecases/check-operating-status.usecase.ts) ưu tiên trạng thái tạm dừng của quán rồi xét lịch theo `Asia/Ho_Chi_Minh` (Chủ nhật bằng 0). Ngày thiếu lịch dùng 08:00 đến trước 22:00. Nếu ngày đó có dòng nghỉ cả ngày thì quán đóng. Mỗi ca tính cả thời điểm mở và loại thời điểm đóng. Giữa hai ca có thể nhận `BREAK_TIME`.
 
-## 3. Danh Sách API (RESTful)
+[Cập nhật lịch](../../../backend/apps/restaurant-service/src/modules/restaurants/usecases/update-operating-hours.usecase.ts) kiểm tra giờ mở trước giờ đóng cho ca bán, sau đó thay **toàn bộ lịch của quán** trong một giao dịch. Gửi thiếu ngày có thể đưa ngày đó về giờ mặc định. Xem [test giờ bán](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/operating-hours.spec.ts).
 
-### A. Kênh Đối Tác (Yêu cầu JWT Token - `JwtAuthGuard`)
+## API cho trang khách và đối tác
 
-| Endpoint | Method | Mô tả |
-| :--- | :---: | :--- |
-| `/restaurants/partner/my-restaurant` | `GET` | Lấy thông tin nhà hàng và toàn bộ thực đơn của chủ tài khoản. |
-| `/restaurants/partner/my-restaurant/status` | `PATCH` | Bật/tắt trạng thái mở bán nhận đơn (`is_active: boolean`). |
-| `/restaurants/partner/my-restaurant/profile` | `PATCH` | Cập nhật tên quán, địa chỉ và các danh mục ẩm thực. |
-| `/restaurants/partner/my-restaurant/menu-items` | `GET` | Lấy danh sách món ăn của quán kèm tags và danh mục. |
-| `/restaurants/partner/my-restaurant/menu-items` | `POST` | Thêm món ăn mới vào thực đơn (tên, giá bán, giá gốc `original_price`, nhóm tùy chọn `options`, tags, category, mô tả, ảnh). |
-| `/restaurants/partner/my-restaurant/menu-items/:itemId` | `PATCH` | Cập nhật món ăn (giá bán, giá gốc, nhóm tùy chọn `options`, trạng thái còn/hết món, tags, category, ảnh). |
-| `/restaurants/partner/my-restaurant/menu-items/:itemId` | `DELETE` | Xóa mềm món ăn khỏi thực đơn (`is_deleted = true`). |
-| `/restaurants/partner/my-restaurant/tags` | `POST` | Tạo tag nhãn món ăn mới hoặc tái sử dụng tag đã có cho đối tác nhà hàng. |
-| `/restaurants/upload` | `POST` | Tải lên ảnh món ăn (`folder: 'dishes'`) hoặc banner nhà hàng (`folder: 'banners'`) lên LocalStack S3. |
+Đường dẫn trong [controller](../../../backend/apps/restaurant-service/src/modules/restaurants/restaurants.controller.ts) bắt đầu bằng `/restaurants`. Bảng dùng `P` để viết gọn `/restaurants/partner/my-restaurant`. Các handler đối tác tra quán theo mã người dùng từ JWT. Đối chiếu [DTO](../../../backend/apps/restaurant-service/src/modules/restaurants/dto/) khi thay đổi tham số.
 
-### B. Metadata (Công khai / Khách hàng & Đối tác)
+| Method | URL | Guard | Đầu vào → Kết quả | HTTP chính |
+| --- | --- | --- | --- | --- |
+| GET | `/restaurants` | Công khai | Không → quán chưa xóa kèm thông tin khuyến mãi, có thể gồm quán tạm ngưng | 200 |
+| GET | `/restaurants/paginated`, `/restaurants/featured-dishes` | Công khai | Phân trang, lọc → quán hoạt động hoặc món nổi bật | 200 |
+| GET | `/restaurants/categories`, `/restaurants/tags` | Công khai | Không → danh mục hoặc nhãn | 200 |
+| GET | `/restaurants/:id`, `/restaurants/:id/menu-items` | Công khai | Mã quán → hồ sơ hoặc món | 200 |
+| GET | `/restaurants/:id/operating-hours`, `/restaurants/:id/operating-status` | Công khai | Mã quán → lịch hoặc trạng thái hiện tại | 200, 404 |
+| PUT | `/restaurants/:id/operating-hours` | JWT | Mã quán và `hours` → ghi lại lịch | 200, 400, 404 |
+| GET | `P`, `P/menu-items` | JWT | Tài khoản → quán kèm món hoặc riêng các món | 200, 404 |
+| PATCH | `P/status`, `P/profile` | JWT | `is_active` hoặc dữ liệu hồ sơ → quán đã cập nhật | 200, 404 |
+| GET, PUT | `P/operating-hours` | JWT | Đọc lịch hoặc gửi `hours` → lịch hoặc xác nhận | 200, 400, 404 |
+| POST | `P/menu-items` | JWT | Giá, tùy chọn, nhãn và thông tin món → món mới | 201, 404 |
+| PATCH, DELETE | `P/menu-items/:itemId` | JWT | Mã món và thay đổi → món đã sửa hoặc xác nhận xóa mềm | 200, 404 |
+| POST | `P/tags`, `/restaurants/tags` | JWT | Tên nhãn → nhãn | 201 |
+| POST | `/restaurants/upload` | JWT | Tệp và thư mục `dishes` hoặc `banners` → URL | 201, 400 |
 
-| Endpoint | Method | Mô tả |
-| :--- | :---: | :--- |
-| `/restaurants/categories` | `GET` | Lấy danh sách danh mục ẩm thực (`m_category`). |
-| `/restaurants/tags` | `GET` | Lấy danh sách các nhãn đặc trưng (`m_tag`: Món nước, Cay, Bò, Gà...). |
-| `/restaurants/tags` | `POST` | Tạo tag nhãn món ăn mới (yêu cầu JWT token). |
-| `/restaurants` | `GET` | Lấy danh sách nhà hàng đang hoạt động. |
-| `/restaurants/:id` | `GET` | Lấy chi tiết nhà hàng theo ID. |
-| `/restaurants/:id/menu-items` | `GET` | Lấy danh sách món ăn của nhà hàng (kèm tags và options từ DB). |
+Nhóm quản lý trực tiếp dùng JWT và `RolesGuard`. `ADMIN` và `RESTAURANT_OWNER` có thể gọi các handler tạo, sửa quán và thêm, sửa, xóa món theo mã quán. Riêng `DELETE /restaurants/:id` giới hạn ở `ADMIN`. Với thao tác của chủ quán trên web, đối chiếu [client đối tác](../../../frontend/src/features/restaurant/api/partner-api.ts).
 
-### C. Internal APIs (Giao tiếp giữa các Microservice)
+## Tra cứu nội bộ và dữ liệu
 
-| Endpoint | Method | Mô tả |
-| :--- | :---: | :--- |
-| `/internal/restaurants/:id/status` | `GET` | Trả về trạng thái `{ id, name, is_active }` cho `order-service` kiểm tra khi validate giỏ hàng. |
-| `/internal/restaurants/:id/menu` | `GET` | Trả về danh sách món ăn cho `order-service`. |
-| `/internal/restaurants/from-registration` | `POST` | Tạo bản ghi nhà hàng mới sau khi Admin phê duyệt yêu cầu đăng ký mở quán. |
+[Controller nội bộ](../../../backend/apps/restaurant-service/src/modules/restaurants/restaurants.internal.controller.ts) cung cấp dữ liệu báo cáo và danh sách cho Admin, tra quán theo chủ và tạo quán từ hồ sơ cho User, nhận cập nhật điểm từ Order. Search truy vấn danh mục, nhãn, ngưỡng miễn phí giao và món theo danh sách mã quán. [Repository đọc](../../../backend/apps/restaurant-service/src/modules/restaurants/repositories/restaurant.read.repository.ts) cho biết điều kiện lọc cụ thể.
 
----
+| Bảng | Trường và kiểu chính | Khóa và ràng buộc |
+| --- | --- | --- |
+| [m_restaurant](../../../backend/apps/restaurant-service/src/modules/restaurants/entities/restaurant.entity.ts) | `owner_id uuid`, `is_active boolean`, `verification_status varchar`, `rating numeric(3,2)` | PK `id uuid`, entity đặt `owner_id` duy nhất |
+| [m_menu_item](../../../backend/apps/restaurant-service/src/modules/restaurants/entities/menu-item.entity.ts) | `price`, `original_price` kiểu `numeric(15,2)`, `options jsonb`, `is_available boolean` | PK `id uuid`, thuộc `restaurant_id`, có thể thiếu `category_id` và giá gốc |
+| [m_restaurant_operating_hour](../../../backend/apps/restaurant-service/src/modules/restaurants/entities/restaurant-operating-hour.entity.ts) | `day_of_week int`, `open_time` và `close_time` kiểu `time`, `is_closed_all_day boolean` | PK `id uuid`, chỉ mục trên cặp quán và ngày, có thể có nhiều ca |
 
-## 4. Database Schema (`schema_restaurant`)
-
-- **`m_restaurant`**:
-  - `id`: UUID (PK)
-  - `owner_id`: UUID (Logical FK tham chiếu `schema_user.m_user`)
-  - `name`: VARCHAR(255)
-  - `address`: TEXT
-  - `banner_url`: TEXT (URL ảnh bìa/banner trên LocalStack S3)
-  - `is_active`: BOOLEAN (Mặc định `true`)
-  - `verification_status`: VARCHAR(50) (`PENDING`, `APPROVED`, `REJECTED`)
-  - `rating`: NUMERIC(3,2)
-- **`m_menu_item`**:
-  - `id`: UUID (PK)
-  - `restaurant_id`: UUID (FK tham chiếu `m_restaurant`)
-  - `category_id`: UUID (FK tham chiếu `m_category`, nullable)
-  - `name`: VARCHAR(255)
-  - `description`: TEXT
-  - `price`: NUMERIC(15,2) (Giá bán hiện tại)
-  - `original_price`: NUMERIC(15,2) (Giá gốc gạch ngang trước giảm giá, nullable)
-  - `options`: JSONB (Danh sách các nhóm tùy chọn modifier: Size radio bắt buộc, Topping checkbox tùy chọn, mức đường/đá)
-  - `is_available`: BOOLEAN (Mặc định `true` - Còn món / Hết món)
-- **`m_category`**: `id`, `name`, `icon_url`.
-- **`m_tag`**: `id`, `name`.
-- **`m_restaurant_category`**: Mapping N-N giữa `m_restaurant` và `m_category`.
-- **`m_menu_item_tag`**: Mapping N-N giữa `m_menu_item` và `m_tag`.
+`m_restaurant_category` nối quán với `m_category`. `m_menu_item_tag` nối món với `m_tag`. Xem [test danh sách khám phá](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/restaurant-discovery-feed.spec.ts), [tùy chọn](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/restaurant-menu-options.spec.ts), [nhãn](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/restaurant-tags-and-options.spec.ts) và [tải ảnh](../../../backend/apps/restaurant-service/src/modules/restaurants/tests/restaurant-media-upload.spec.ts).

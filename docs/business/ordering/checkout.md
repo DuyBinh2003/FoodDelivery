@@ -4,6 +4,8 @@
 
 Sau khi kiểm tra [giỏ hàng](cart.md), khách xem tiền món, [ưu đãi và điểm](../promotions/README.md), phí giao và tổng phải trả. Khách chủ động bấm đặt đơn.
 
+**Phí giao.** Mọi đơn mới dùng mức phí do [quản trị viên](../administration/README.md) đặt trước khi tính ưu đãi giao hàng. Đơn đã tạo giữ nguyên phí. Ví dụ, nếu phí tăng từ 15.000đ lên 18.000đ trong lúc khách xem đơn và các khoản khác giữ nguyên, tổng tăng 3.000đ. Khách phải thấy tổng mới và xác nhận lại.
+
 | Điều xảy ra | Kết quả cần thấy |
 | --- | --- |
 | Thêm voucher làm giảm số điểm tối đa | Hạ điểm về mức được phép, giải thích cạnh mục điểm và tính lại tổng. Khách vẫn phải bấm đặt. |

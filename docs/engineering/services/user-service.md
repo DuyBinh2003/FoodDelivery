@@ -1,66 +1,70 @@
 # User Service
 
-[Tra cứu nghiệp vụ](../../business/account/README.md) · [Danh mục dịch vụ](README.md)
+[Tài khoản và đối tác](../../business/account/partners.md) · [Địa chỉ](../../business/account/README.md) · [Điểm thưởng](../../business/promotions/loyalty.md) · [Danh mục dịch vụ](README.md)
 
-## Tổng quan
-User Service chịu trách nhiệm quản lý thông tin tài khoản, xác thực (Authentication), và định danh (Authorization) cho toàn bộ hệ thống.
+User Service (cổng `4001`) quản lý tài khoản, phiên, hồ sơ khách và tài xế, địa chỉ, hồ sơ đăng ký đối tác và điểm thưởng. [Restaurant Service](restaurant-service.md) giữ dữ liệu quán. [Admin Service](admin-service.md) chuyển quyết định xét duyệt tới User Service. Các URL dưới đây tính từ gốc service. Qua [gateway](../../../gateway/conf.d/routes.conf), thêm `/api` cho các đường dẫn client.
 
-## Cấu trúc Role & Profile Mở rộng (Add-ons)
-Hệ thống sử dụng mô hình linh hoạt với 2 cấp độ:
-1. **Core Roles (Cơ bản):**
-   - `USER`: Khách hàng thông thường, có thể đặt đồ ăn.
-   - `ADMIN`: Quản trị viên hệ thống.
-2. **Profile Mở rộng (Add-ons):**
-   Thay vì chia nhỏ role thành `DRIVER` hay `RESTAURANT_OWNER`, một `USER` có thể sở hữu đồng thời nhiều Profile khác nhau. 
-   - `CustomerProfile` (Mặc định được tạo khi đăng ký mới): Chứa thông tin tên, số điện thoại để nhận hàng.
-   - `DriverProfile`: Khi user đăng ký làm tài xế, hệ thống cấp phát thêm `DriverProfile` cho account đó, cho phép họ nhận đơn giao hàng.
-   - `Restaurant`: Nếu user đăng ký mở quán, họ sẽ trở thành chủ sở hữu của một hoặc nhiều nhà hàng trong bảng `m_restaurant`.
+## Tạo tài khoản và duy trì phiên
 
-## Database Schema
-Các bảng chính liên quan:
-- `m_user` (id, email, password_hash, role, avatar_url)
-- `m_customer_profile` (id, user_id, full_name, phone)
-- `m_driver_profile` (id, user_id, status, verification_status, vehicle_plate, vehicle_type, current_location_lat, current_location_lng)
-- `m_user_address` (id, user_id, recipient_name, recipient_phone, label, street_address, ward, district, city, full_address, latitude, longitude, delivery_notes, is_default, created_at, updated_at)
-- `m_loyalty_wallet` (id, user_id, available_points, lifetime_points, tier, created_at, updated_at): Quản lý ví điểm và hạng thành viên (`BRONZE`, `SILVER`, `GOLD`, `PLATINUM`).
-- `t_loyalty_transaction` (id, wallet_id, user_id, transaction_type, points, balance_after, reference_type, reference_id, idempotency_key, description, created_at): Nhật ký giao dịch điểm bất biến (Append-Only ledger).
+[RegisterUseCase](../../../backend/apps/user-service/src/modules/auth/usecases/register.usecase.ts) kiểm tra email và tạo `USER` cùng hồ sơ khách. [Form đăng nhập](../../../frontend/src/features/auth/components/login-form.tsx) dẫn “Đăng ký ngay” tới [lựa chọn đối tác](../../../frontend/src/app/register/page.tsx). Hai nhánh ở đó đều nộp hồ sơ với tài khoản có sẵn. Khi kiểm tra tự đăng ký, đối chiếu riêng API tạo tài khoản và luồng web.
 
-Mọi thao tác quản lý, tạo mới Profile, Sổ địa chỉ và Ví điểm thưởng đều được thực hiện thông qua Repository tương ứng (`UserWriteRepository`, `UserAddressRepository`, `LoyaltyRepository`).
+| Method | URL | Guard | Đầu vào | Đầu ra và mã HTTP |
+| --- | --- | --- | --- | --- |
+| POST | `/auth/register` | Công khai | [email, password 6–72 ký tự, fullName, phone tùy chọn](../../../backend/apps/user-service/src/modules/auth/dto/auth.dto.ts) | 201 thông tin tài khoản, 400 sai dữ liệu, 409 trùng email |
+| POST | `/auth/login` | Công khai | email, password | 200 cặp token, 401 sai thông tin |
+| POST | `/auth/refresh` | Công khai | refresh_token | 200 cặp token mới, 401 token không hợp lệ hoặc tái sử dụng |
+| POST | `/auth/logout` | JWT | refresh_token tùy chọn | 200 thông báo đăng xuất, 401 phiên không hợp lệ |
 
----
+[Đăng nhập](../../../backend/apps/user-service/src/modules/auth/usecases/login.usecase.ts) cấp access token 15 phút và refresh token 7 ngày, lưu bản băm refresh token trong Redis. [Client](../../../frontend/src/lib/api-client.ts) xử lý làm mới khi nhận 401. [Xoay vòng](../../../backend/apps/user-service/src/modules/auth/usecases/refresh-token.usecase.ts) xóa token cũ trước khi lưu token mới. Nếu token vượt qua bước xác minh nhưng bị phát hiện tái sử dụng, service thu hồi các refresh token của tài khoản. [Đăng xuất](../../../backend/apps/user-service/src/modules/auth/usecases/logout.usecase.ts) đưa access token vào danh sách chặn trong thời hạn còn lại và xử lý thu hồi refresh token nếu được gửi.
 
-## 3. Danh Sách API (RESTful)
+## Hồ sơ và quyền
 
-### A. Public / Client-Facing APIs (Qua API Gateway)
-| Endpoint | Method | Auth Guard | Mô tả | Request Body | Response Codes |
-| :--- | :---: | :---: | :--- | :--- | :--- |
-| `/auth/register` | `POST` | Public | Đăng ký tài khoản người dùng mới | `{ email, password, name }` | `201`, `400`, `409` |
-| `/auth/login` | `POST` | Public | Đăng nhập và nhận cặp tokens (`access_token` 15m + `refresh_token` 7d) | `{ email, password }` | `200`, `401` |
-| `/auth/refresh` | `POST` | Public | Xoay vòng token (RTR), cấp token mới và phát hiện Replay Attack | `{ refresh_token }` | `200`, `401` |
-| `/auth/logout` | `POST` | `JwtAuthGuard` | Đăng xuất, đưa access token vào Redis Blacklist và xóa refresh token | `{ refresh_token? }` | `200`, `401` |
-| `/users/profile` | `GET` | `JwtAuthGuard` | Lấy thông tin user hiện tại kèm các Profile mở rộng | Không | `200`, `401` |
-| `/users/avatar` | `POST` | `JwtAuthGuard` | Tải lên ảnh đại diện cá nhân lưu trữ trên LocalStack S3 | `multipart/form-data: file` (Max 5MB) | `200`, `400`, `401` |
-| `/users/profile/driver/status` | `PATCH` | `JwtAuthGuard` | Tài xế chuyển đổi trạng thái `ONLINE` / `OFFLINE` | `{ "status": "ONLINE" \| "OFFLINE" }` | `200`, `401` |
-| `/users/registrations` | `POST` | `JwtAuthGuard` | Nộp hồ sơ đăng ký đối tác (Tài xế / Nhà hàng) | `{ type: "DRIVER", payload: {...} }` | `201`, `400`, `409` |
-| `/users/addresses` | `GET` | `JwtAuthGuard` | Lấy danh sách sổ địa chỉ của người dùng | Không | `200`, `401` |
-| `/users/addresses` | `POST` | `JwtAuthGuard` | Thêm địa chỉ mới kèm tọa độ GPS (WGS84) | `{ recipient_name, recipient_phone, label, street_address, ward, district, city, full_address, latitude, longitude, delivery_notes?, is_default? }` | `201`, `400`, `401` |
-| `/users/addresses/:id` | `PATCH` | `JwtAuthGuard` | Cập nhật thông tin địa chỉ | `{ recipient_name?, recipient_phone?, label?, street_address?, full_address?, latitude?, longitude?, ... }` | `200`, `400`, `401`, `404` |
-| `/users/addresses/:id/default` | `PATCH` | `JwtAuthGuard` | Đặt một địa chỉ làm mặc định | Không | `200`, `401`, `404` |
-| `/users/addresses/:id` | `DELETE` | `JwtAuthGuard` | Xóa địa chỉ khỏi sổ địa chỉ | Không | `200`, `401`, `404` |
-| `/loyalty/my-points` | `GET` | `JwtAuthGuard` | Lấy số dư điểm tích lũy, hạng thành viên, tiến độ thăng hạng và 20 giao dịch gần nhất | Không | `200`, `401` |
+[UserRole](../../../backend/libs/common/src/enums/user-role.enum.ts) khai báo `USER`, `CUSTOMER`, `DRIVER`, `RESTAURANT_OWNER` và `ADMIN`. Khi đọc [UsersController](../../../backend/apps/user-service/src/modules/users/users.controller.ts), kiểm tra đúng nhánh `USER`. Quyền đối tác trong luồng này được suy ra từ hồ sơ tài xế và quán tìm thấy theo chủ sở hữu. Duyệt hồ sơ giữ nguyên vai trò tài khoản.
 
-### B. Internal APIs (Giao tiếp nội bộ Docker, NGINX chặn bên ngoài)
-| Endpoint | Method | Service Gọi | Mục đích & Mô tả | Phản hồi |
-| :--- | :---: | :--- | :--- | :--- |
-| `/internal/users/metrics` | `GET` | `admin-service` | Lấy tổng số lượng user và driver | `{ totalUsers, totalDrivers }` |
-| `/internal/users/pending-approvals` | `GET` | `admin-service` | Lấy danh sách hồ sơ đăng ký đang chờ duyệt | `{ restaurants: [], drivers: [] }` |
-| `/internal/registrations/:id/review` | `POST` | `admin-service` | Quản trị viên duyệt hoặc từ chối đơn đăng ký | `{ id, type, status, ... }` |
-| `/internal/drivers/:userId/status` | `GET` | `order-service` | Kiểm tra trạng thái hoạt động của tài xế (`is_active: status === 'ONLINE' && verification_status === 'APPROVED'`) trước khi gửi hoặc nhận cuốc xe | `{ is_driver, id, user_id, status, verification_status, is_active, vehicle_plate, vehicle_type }` |
-| `/internal/users/:id/addresses` | `GET` | `order-service` | Lấy danh sách địa chỉ của người dùng theo UUID | `[ { id, full_address, latitude, longitude, ... } ]` |
-| `/internal/users/:id/default-address` | `GET` | `order-service` | Lấy địa chỉ giao hàng mặc định của người dùng | `{ id, full_address, latitude, longitude, ... }` |
-| `/internal/loyalty/burn` | `POST` | `order-service` | Trừ điểm khi đặt đơn hàng (Kèm `idempotency_key`, trần 50% subtotal) | `{ success, points_burned, discount_amount, remaining_points, transaction_id }` |
-| `/internal/loyalty/earn` | `POST` | `order-service` | Tích điểm cho khách hàng khi đơn `COMPLETED` theo hệ số Hạng | `{ success, points_earned, new_balance, new_tier, transaction_id }` |
-| `/internal/loyalty/refund` | `POST` | `order-service` | Hoàn trả điểm đã sử dụng khi đơn hàng bị hủy `CANCELLED` | `{ success, points_refunded, remaining_points, transaction_id }` |
-| `/internal/loyalty/wallet/:userId` | `GET` | `order-service` | Lấy thông tin ví điểm và hạng thành viên nội bộ | `{ wallet, tier_progress, recent_transactions }` |
+| Method | URL | Guard | Đầu vào | Đầu ra và mã HTTP |
+| --- | --- | --- | --- | --- |
+| GET | `/users/profile` | JWT | Danh tính trong token | 200 hồ sơ theo vai trò, 401 thiếu phiên |
+| POST | `/users/avatar` | JWT | multipart `file` | 201 avatar_url, 400 thiếu file |
+| PUT | `/users/profile/customer` | JWT + USER | full_name, phone | 200 hồ sơ khách |
+| PUT | `/users/profile/driver` | JWT + USER | [trạng thái, tọa độ](../../../backend/apps/user-service/src/modules/users/dto/profile.dto.ts) | 200 hồ sơ tài xế, 404 chưa có hồ sơ |
+| PATCH | `/users/profile/driver/status` | JWT + USER | status | 200 hồ sơ tài xế, 404 chưa có hồ sơ |
+| POST | `/users/registrations` | JWT + USER | [type và payload](../../../backend/apps/user-service/src/modules/users/dto/create-registration.dto.ts) | 201 hồ sơ, 400 dữ liệu lỗi, 409 trùng |
+| GET, POST | `/users/addresses` | JWT + USER | POST dùng [địa chỉ và tọa độ](../../../backend/apps/user-service/src/modules/users/dto/address.dto.ts) | 200 danh sách, 201 bản ghi mới |
+| PUT, DELETE | `/users/addresses/:id` | JWT + USER | id và dữ liệu cập nhật khi PUT | 200 địa chỉ hoặc kết quả xóa, 404 không tìm thấy |
+| PATCH | `/users/addresses/:id/default` | JWT + USER | id | 200 kết quả đặt mặc định, 404 không tìm thấy |
+| GET | `/loyalty/my-points` | JWT | Danh tính trong token | 200 số dư, hạng và lịch sử điểm |
 
+### Nộp và duyệt hồ sơ
 
+1. [SubmitRegistrationUseCase](../../../backend/apps/user-service/src/modules/users/usecases/submit-registration.usecase.ts) kiểm tra [hồ sơ cùng loại](../../../backend/apps/user-service/src/modules/users/repositories/registration.write.repository.ts) còn `PENDING` hoặc `APPROVED`. Một hồ sơ `REJECTED` riêng lẻ không chặn nộp lại. Nhánh tài xế còn kiểm tra hồ sơ tài xế đã duyệt.
+2. Sau khi lưu, service phát `REGISTRATION_CREATED` qua SNS. Lỗi phát được ghi log, bản ghi vẫn tồn tại. [Cổng quản trị](../flows/admin/admin-portal.md) có thể truy vấn lại danh sách chờ duyệt.
+3. [UsersInternalController](../../../backend/apps/user-service/src/modules/users/users.internal.controller.ts) lưu quyết định trước bước cập nhật [tài xế](../flows/driver/driver-registration-flow.md) hoặc tạo [quán](../flows/partner/restaurant-registration-flow.md). [UserGateway](../../../backend/apps/user-service/src/modules/users/gateways/user.gateway.ts) gửi `registration_result` tới phòng `user_<userId>`. Khi đối chiếu trạng thái, đọc thêm `hasDriver`, `hasRestaurant` và hồ sơ thực tế trong `GET /users/profile`.
+
+## Hợp đồng nội bộ
+
+Các controller [người dùng](../../../backend/apps/user-service/src/modules/users/users.internal.controller.ts) và [điểm](../../../backend/apps/user-service/src/modules/loyalty/loyalty.internal.controller.ts) dưới đây phục vụ giao tiếp giữa service, không khai báo guard JWT tại controller.
+
+| Method | URL | Đầu vào | Đầu ra và mã HTTP |
+| --- | --- | --- | --- |
+| GET | `/internal/users/metrics` | Không | 200 tổng người dùng và tài xế |
+| GET | `/internal/users/admin-list`, `/internal/drivers/admin-list` | Trang, tìm kiếm, vai trò hoặc trạng thái | 200 danh sách phân trang |
+| GET | `/internal/users/pending-approvals` | Không | 200 hai nhóm restaurants và drivers |
+| POST | `/internal/registrations/:id/review` | id hồ sơ đăng ký, status, review_message tùy chọn | 201 hồ sơ sau xét duyệt, 404 thiếu hồ sơ |
+| POST | `/internal/drivers/:id/approve`, `/internal/drivers/:id/reject` | id hồ sơ tài xế | 201 hồ sơ hoặc rỗng |
+| GET | `/internal/drivers/:userId/status` | UUID tài khoản | 200 trạng thái tài xế và is_active |
+| GET | `/internal/users/:id/addresses` | UUID tài khoản | 200 danh sách địa chỉ |
+| GET | `/internal/users/:id/default-address` | UUID tài khoản | 200 địa chỉ mặc định hoặc địa chỉ đầu tiên, 404 nếu trống |
+| POST | `/internal/loyalty/burn`, `/internal/loyalty/earn`, `/internal/loyalty/refund` | [Dữ liệu theo loại giao dịch](../../../backend/apps/user-service/src/modules/loyalty/dtos/) | 201 kết quả trừ, cộng hoặc hoàn điểm |
+| GET | `/internal/loyalty/wallet/:userId` | userId | 200 ví, tiến độ hạng và giao dịch |
+
+## Nơi lưu dữ liệu và phạm vi kiểm thử
+
+| Bảng trong schema_user | Kiểu và ràng buộc chính | Bằng chứng |
+| --- | --- | --- |
+| `m_user`, `m_customer_profile` | Khóa chính UUID, email duy nhất, liên kết qua user_id | [Entity](../../../backend/apps/user-service/src/modules/users/entities/) · [Test avatar](../../../backend/apps/user-service/src/modules/users/tests/user-avatar-upload.spec.ts) |
+| `t_registration_request` | id UUID, user_id UUID, type và status dạng chuỗi, payload JSONB | [Hồ sơ](../../../backend/apps/user-service/src/modules/users/entities/registration-request.entity.ts) |
+| `m_driver_profile` | id UUID, user_id UUID duy nhất | [Entity](../../../backend/apps/user-service/src/modules/users/entities/driver-profile.entity.ts) · [Test điều kiện nhận chuyến](../../../backend/apps/order-service/src/modules/orders/tests/driver-active-dispatch.spec.ts) |
+| `m_user_address` | id và user_id UUID | [Test sổ địa chỉ](../../../backend/apps/user-service/src/modules/users/tests/user-address.spec.ts) |
+| `m_loyalty_wallet`, `t_loyalty_transaction` | Khóa chính UUID, user_id duy nhất trên ví | [Entity](../../../backend/apps/user-service/src/modules/loyalty/entities/) · [Test điểm](../../../backend/apps/user-service/src/modules/loyalty/tests/loyalty-engine.spec.ts) |
+
+[Test phiên](../../../backend/apps/user-service/src/modules/auth/tests/auth-refresh-token-rotation.spec.ts) kiểm tra đăng nhập, làm mới và đăng xuất. Các test trên chưa chứng minh luồng tạo tài khoản, nộp hồ sơ và kích hoạt đối tác xuyên service.

@@ -1,121 +1,35 @@
-# 🛵 Delivery Service (Driver & Real-time GPS Tracking)
+# Delivery Service
 
-[Tra cứu nghiệp vụ](../../business/delivery/README.md) · [Danh mục dịch vụ](README.md)
+[Giao hàng](../../business/delivery/README.md) · [Cổng tài xế](../flows/driver/driver-portal.md) · [Danh mục dịch vụ](README.md)
 
-Dịch vụ `delivery-service` (Port `4005`) chịu trách nhiệm định vị GPS thời gian thực của đối tác tài xế, tính toán khoảng cách đường chim bay (Haversine distance), ước lượng thời gian giao hàng (ETA), phát sóng WebSocket cho khách hàng theo dõi trực tiếp lộ trình đơn hàng và nhận thông báo phân phối cuốc xe qua Amazon SQS.
+`delivery-service` ở cổng **4005** tìm tài xế, tiếp nhận phản hồi, theo dõi vị trí và lưu bằng chứng. [Order Service](order-service.md) sở hữu trạng thái đơn và tài xế được gán. [User Service](user-service.md) sở hữu hồ sơ tài xế.
 
----
+## Chọn luồng cần kiểm tra
 
-## 1. Thông Tin Kiến Trúc & Cổng Dịch Vụ
+| Tác vụ | Điểm vào | Dữ liệu |
+| --- | --- | --- |
+| [Điều phối](../flows/driver/order-routing-dispatch.md) | [DriversConsumer](../../../backend/apps/delivery-service/src/modules/drivers/drivers.consumer.ts) đọc SQS, [DispatchService](../../../backend/apps/delivery-service/src/modules/dispatch/dispatch.service.ts) chọn ứng viên. | [Redis Geo](../../../backend/apps/delivery-service/src/modules/dispatch/repositories/driver-geo.redis.repository.ts) lưu vị trí tài xế và phiên mời. |
+| [Theo dõi](../flows/driver/realtime-gps-tracking.md) | [TrackingService](../../../backend/apps/delivery-service/src/modules/tracking/tracking.service.ts) tính quãng đường và ETA. | [Redis](../../../backend/apps/delivery-service/src/modules/tracking/repositories/driver-location.redis.repository.ts) lưu tọa độ theo đơn và tài xế. |
+| [Bàn giao](../flows/driver/driver-portal.md) | [DispatchController](../../../backend/apps/delivery-service/src/modules/dispatch/dispatch.controller.ts) tách bước tải ảnh và ghi bằng chứng. | S3 lưu ảnh. [t_delivery_proof](../../../backend/apps/delivery-service/src/modules/dispatch/entities/delivery-proof.entity.ts) lưu đơn, tài xế, loại, URL, tọa độ, ghi chú và thời điểm. |
 
-- **Service Name**: `delivery-service`
-- **Port**: `4005`
-- **Database Schema**: `schema_delivery` (PostgreSQL)
-- **Cache & Real-time Store**: Redis (`driver:location:*`)
-- **WebSocket Gateway**: `@WebSocketGateway({ namespace: 'delivery', cors: { origin: '*' } })`
-- **Message Broker**: Amazon SQS (`driver-dispatch-queue`) & SNS Fanout
+## API
 
----
+Đường dẫn dưới đây tại service. [DispatchController](../../../backend/apps/delivery-service/src/modules/dispatch/dispatch.controller.ts) và [TrackingController](../../../backend/apps/delivery-service/src/modules/tracking/tracking.controller.ts) không khai báo guard cục bộ. Cột kiểm tra mô tả dữ liệu đầu vào tại controller. Mã HTTP thành công dùng mặc định NestJS trừ hai POST của Tracking đặt 200.
 
-## 2. Danh Sách REST APIs
+| Method | URL | Kiểm tra | Dữ liệu vào | Kết quả và HTTP |
+| --- | --- | --- | --- | --- |
+| POST | `/delivery/driver/location` | DTO | `driver_id`, lat, lng | Cập nhật vị trí ứng viên, 201 |
+| POST | `/delivery/driver/status` | DTO | Tài xế, trạng thái, tọa độ khi bật | Trạng thái, 201 |
+| POST | `/delivery/dispatch/manual` | DTO | Dữ liệu đơn | Có phát lời mời hay không và số ứng viên, 201 |
+| POST | `/delivery/orders/:orderId/accept` | UUID và DTO | Đơn, tài xế | Kết quả nhận lời mời, 201 hoặc 400 |
+| POST | `/delivery/orders/:orderId/reject` | UUID và DTO | Đơn, tài xế, lý do nếu có | Ứng viên kế tiếp hoặc đã hết, 201 |
+| POST | `/delivery/orders/:orderId/proof/upload` | UUID và tệp | Multipart `file` | URL ảnh, 201 hoặc 400 |
+| POST | `/delivery/orders/:orderId/proof` | UUID và [DTO](../../../backend/apps/delivery-service/src/modules/dispatch/dto/create-delivery-proof.dto.ts) | Tài xế, loại, URL, tọa độ, ghi chú | Bằng chứng, 201 |
+| GET | `/delivery/orders/:orderId/proof` | UUID | Đơn | Danh sách bằng chứng, 200 |
+| GET | `/delivery/orders/:orderId/location` | ID | Đơn | Vị trí gần nhất, 200 hoặc 404 |
+| POST | `/delivery/orders/:orderId/location` | DTO | Đơn, tài xế, tọa độ | Vị trí cập nhật, 200 |
+| POST | `/delivery/estimate-distance` | DTO | Điểm đầu và cuối | Khoảng cách và thời gian dự kiến, 200 |
 
-| Phương thức | Đường dẫn | Quyền hạn | Mục đích |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/delivery/orders/:orderId/location` | Public / Khách hàng | Lấy tọa độ GPS mới nhất của tài xế đang giao đơn hàng. |
-| `POST` | `/delivery/orders/:orderId/location` | Tài xế / Internal | Endpoint cập nhật vị trí GPS qua HTTP REST (Dự phòng cho WebSocket). |
-| `POST` | `/delivery/estimate-distance` | Public / Client | Tính toán cự ly đường chim bay (km) và thời gian dự kiến giữa 2 tọa độ bất kỳ. |
+[TrackingGateway](../../../backend/apps/delivery-service/src/modules/tracking/tracking.gateway.ts) dùng Socket.IO, namespace `/delivery`, path `/ws/delivery/socket.io`. Room `driver_<driverId>` nhận lời mời. Room `order_<orderId>` nhận vị trí và sự kiện `delivery_proof_uploaded` khi ghi bằng chứng.
 
-### Chi tiết Request / Response mẫu
-
-#### 1. Lấy vị trí GPS đơn hàng: `GET /delivery/orders/:orderId/location`
-- **Response `200 OK`**:
-```json
-{
-  "orderId": "6a9f8b2c-...",
-  "driverId": "9b1c2d3e-...",
-  "lat": 10.77452,
-  "lng": 106.70185,
-  "heading": 85,
-  "speed": 28.5,
-  "remaining_km": 1.2,
-  "eta_minutes": 3,
-  "updatedAt": "2026-10-19T13:00:00.000Z"
-}
-```
-
-#### 2. Cập nhật vị trí GPS: `POST /delivery/orders/:orderId/location`
-- **Request Body**:
-```json
-{
-  "driverId": "9b1c2d3e-...",
-  "lat": 10.77452,
-  "lng": 106.70185,
-  "heading": 85,
-  "speed": 30,
-  "dropoff_lat": 10.77653,
-  "dropoff_lng": 106.70098
-}
-```
-
-#### 3. Ước tính khoảng cách: `POST /delivery/estimate-distance`
-- **Request Body**:
-```json
-{
-  "origin_lat": 10.772545,
-  "origin_lng": 106.702758,
-  "destination_lat": 10.776530,
-  "destination_lng": 106.700980
-}
-```
-- **Response `200 OK`**:
-```json
-{
-  "distance_km": 0.5,
-  "estimated_duration_minutes": 2
-}
-```
-
----
-
-## 3. Đặc Tả WebSocket Gateway (`/delivery`)
-
-Gateway cung cấp kênh truyền thông hai chiều (Full-Duplex) với độ trễ thấp để khách hàng và tài xế đồng bộ tọa độ tức thì:
-
-### A. Sự kiện Tiếp nhận (Client ➔ Server)
-1. **`order:track`**:
-   - **Payload**: `{ "orderId": "string" }`
-   - **Hành động**: Đưa client vào room `order_<orderId>`, tự động gửi ngay sự kiện `driver:location_current` nếu trong Redis cache đã có tọa độ tài xế.
-2. **`driver:update_location`**:
-   - **Payload**:
-     ```json
-     {
-       "orderId": "string",
-       "driverId": "string",
-       "lat": 10.77452,
-       "lng": 106.70185,
-       "heading": 85,
-       "speed": 30,
-       "dropoff_lat": 10.77653,
-       "dropoff_lng": 106.70098
-     }
-     ```
-   - **Hành động**: Tính `remaining_km` và `eta_minutes`, ghi đè vào Redis và phát sóng ngay lập tức tới toàn bộ client trong room `order_<orderId>`.
-
-### B. Sự kiện Phát đi (Server ➔ Client)
-1. **`driver:location_current`**: Trả về dữ liệu GPS tức thời cho khách hàng ngay khi vừa mở màn hình theo dõi đơn hàng.
-2. **`driver:location_updated`**: Broadcast tọa độ GPS mới nhất kèm cự ly còn lại và ETA mỗi khi tài xế di chuyển.
-
----
-
-## 4. Chiến Lược Caching Redis (In-Memory Key Schema)
-
-| Key Pattern | Cấu trúc dữ liệu | TTL | Mục đích |
-| :--- | :--- | :---: | :--- |
-| `driver:location:order:<orderId>` | JSON String | 3600s (1h) | Lưu vị trí GPS mới nhất của tài xế đang giao đơn hàng cụ thể. |
-| `driver:location:driver:<driverId>` | JSON String | 3600s (1h) | Lưu vị trí GPS hiện tại của tài xế độc lập theo ID. |
-
----
-
-## 5. Tương Tác SQS Consumer (Event-Driven Dispatch)
-
-`DriversConsumer` liên tục lắng nghe hàng đợi SQS `driver-dispatch-queue` để nhận thông báo phân phối cuốc xe từ `order-service` khi đơn hàng chuyển sang trạng thái sẵn sàng giao (`ORDER_READY_FOR_PICKUP` hoặc `ORDER_ACCEPTED`).
+[Test điều phối](../../../backend/apps/delivery-service/src/modules/dispatch/tests/order-dispatch.spec.ts) · [Test định vị](../../../backend/apps/delivery-service/src/modules/tracking/tests/driver-tracking.spec.ts) · [Test bằng chứng](../../../backend/apps/delivery-service/src/modules/dispatch/tests/delivery-proof.spec.ts)
