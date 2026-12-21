@@ -5,7 +5,7 @@ description: Quy chuẩn và hướng dẫn bắt buộc cho AI Agents khi viế
 
 # Tài liệu FoodDelivery
 
-Đọc [bản đồ](../../../docs/README.md) và [quy trình](../../agents/orchestrator.md). Duy trì kiến thức dùng lâu dài trong Git. Kế hoạch, việc dang dở và sai lệch triển khai thuộc issue. Không tạo tài liệu cho mỗi lần sửa, không chép tiến độ vào README.
+Đọc [bản đồ](../../../docs/README.md) và [quy trình](../../../AGENTS.md). Duy trì kiến thức dùng lâu dài trong Git. Kế hoạch, việc dang dở và sai lệch triển khai thuộc issue. Không tạo tài liệu cho mỗi lần sửa, không chép tiến độ vào README.
 
 ## Chọn nơi cập nhật
 

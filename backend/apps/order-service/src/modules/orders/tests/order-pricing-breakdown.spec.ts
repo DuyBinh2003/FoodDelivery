@@ -1,5 +1,7 @@
 /**
- * @test-plan file:///c%3A/Users/DELL/.gemini/antigravity-ide/brain/6c87a844-bf88-49da-8c8c-44b663e602f8/order_pricing_breakdown_plan.md
+ * @trace docs/business/ordering/checkout.md
+ * @trace docs/business/payment/withdrawals.md
+ * @trace docs/engineering/services/order-service.md
  * @business-flow Order Pricing Breakdown, Restaurant Commission & Driver Fee Settlement
  * @usecases CreateOrderUseCase, GetDriverTripsUseCase, UpdateDriverTripStatusUseCase
  *

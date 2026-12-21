@@ -1,5 +1,6 @@
 /**
- * @test-plan file:///c%3A/Users/DELL/.gemini/antigravity-ide/brain/6c87a844-bf88-49da-8c8c-44b663e602f8/admin_portal_expansion_plan.md
+ * @trace docs/business/payment/withdrawals.md
+ * @trace docs/engineering/services/payment-service.md
  * @business-flow FinTech Core Payment - Driver Trip Platform Commission & Treasury Summary
  * @usecases SettleTripCommissionUseCase, GetPlatformTreasuryUseCase
  *

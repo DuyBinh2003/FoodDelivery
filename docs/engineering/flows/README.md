@@ -42,7 +42,7 @@ Xem chi tiết [trang chủ](customer/homepage-revamp.md), [hộp chọn món](c
 | [Chiến dịch ưu đãi](../../business/promotions/vouchers.md) | [`/admin/promotions`](../../../frontend/src/app/%28admin%29/admin/promotions/page.tsx) | [Order](../services/order-service.md) · [Test](../../../backend/apps/order-service/src/modules/orders/tests/enterprise-voucher-engine.spec.ts) |
 | [Lưu cấu hình](../../business/administration/README.md) | [`/admin/settings`](../../../frontend/src/app/%28admin%29/admin/settings/page.tsx) | [Admin](../services/admin-service.md) · [Test](../../../backend/apps/admin-service/src/modules/admin/tests/admin-system-configs.spec.ts) |
 
-Đối chiếu riêng [đường dẫn chi trả của Admin](../services/admin-service.md) và API rút tiền của Payment trước khi kiểm thử xuyên suốt. Xem [cổng quản trị](admin/admin-portal.md) để đối chiếu nơi lấy dữ liệu. Khi kiểm tra phí giao, lần tiếp tới [tạo đơn](../../../backend/apps/order-service/src/modules/orders/usecases/create-order.usecase.ts). Kết quả lưu cấu hình chỉ xác minh bước ghi tại Admin.
+Đối chiếu riêng [đường dẫn chi trả của Admin](admin/admin-portal.md) và API rút tiền của Payment trước khi kiểm thử xuyên suốt. Xem [cổng quản trị](admin/admin-portal.md) để đối chiếu nơi lấy dữ liệu. Khi kiểm tra phí giao, lần tiếp tới [tạo đơn](../../../backend/apps/order-service/src/modules/orders/usecases/create-order.usecase.ts). Kết quả lưu cấu hình chỉ xác minh bước ghi tại Admin.
 
 ## Luồng không có trang riêng
 

@@ -1,5 +1,6 @@
 /**
- * @test-plan file:///c%3A/Users/DELL/.gemini/antigravity-ide/brain/6c87a844-bf88-49da-8c8c-44b663e602f8/admin_settings_expansion_plan.md
+ * @trace docs/business/ordering/checkout.md
+ * @trace docs/engineering/services/admin-service.md
  * @business-flow Admin Portal - Modern System Configurations & Atomic Bulk Update
  * @usecases AdminService.getConfigs, AdminService.updateConfig, AdminService.updateBulkConfigs
  *

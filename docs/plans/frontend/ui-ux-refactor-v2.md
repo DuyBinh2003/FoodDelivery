@@ -1,7 +1,6 @@
 # UI/UX Refactor Plan — FoodDelivery Frontend v2.0
 
 > **Traceability:** Sinh từ phiên `/grill-me` ngày 2026-11-25.  
-> **Người lập plan:** Antigravity (AI Architect)  
 > **Trạng thái:** `[COMPLETED]` (Đã triển khai toàn bộ Phase 0 → Phase 5 & vượt qua Local CI Gate)
 
 ---

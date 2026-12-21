@@ -1,0 +1,6 @@
+# Phiên chính điều phối FoodDelivery theo AGENTS.md.
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
+
+[agents]
+enabled = true
