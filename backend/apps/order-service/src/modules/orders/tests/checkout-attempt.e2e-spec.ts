@@ -6,17 +6,15 @@
  * @trace docs/engineering/testing/README.md
  */
 import { randomUUID } from 'node:crypto';
-import { Client } from 'pg';
-import { runner } from 'node-pg-migrate';
+import { checkoutTestDatabase } from '@/common/checkout/tests/checkout-test-database.js';
 import { DataSource } from 'typeorm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { PaymentMethod } from '@/modules/orders/dto/create-order.dto.js';
 import { CheckoutAttemptRepository } from '@/modules/orders/repositories/checkout-attempt.repository.js';
 import type { CheckoutCommand } from '@/modules/orders/services/checkout-attempt.js';
 import { confirmationKey, type CheckoutQuote, type CheckoutSelection } from '@/modules/orders/services/checkout-confirmation.js';
 import { ConfirmCheckoutUseCase } from '@/modules/orders/usecases/confirm-checkout.usecase.js';
 
-const dbName = 'checkout_test_' + randomUUID().replaceAll('-', '');
 const itemId = randomUUID();
 const quote: CheckoutQuote = {
   items: [{ menu_item_id: itemId, quantity: 1, name: 'Trà', selected_modifiers: [], unit_price: 40000, line_total: 40000 }],
@@ -35,40 +33,14 @@ function command(): CheckoutCommand {
 }
 
 describe('PostgreSQL checkout attempts', () => {
-  let admin: Client;
+  const database = checkoutTestDatabase('order');
   let db: DataSource;
-  let created = false;
   let repo: CheckoutAttemptRepository;
 
-  beforeAll(async () => {
-    const connectionString = process.env.CHECKOUT_TEST_DATABASE_URL;
-    if (!connectionString) throw new Error('Set CHECKOUT_TEST_DATABASE_URL to run the isolated PostgreSQL suite');
-    const url = new URL(connectionString);
-    if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.search) {
-      throw new Error('Use a local PostgreSQL test instance without URL overrides');
-    }
-    admin = new Client({ connectionString });
-    await admin.connect();
-    await admin.query('CREATE DATABASE ' + dbName);
-    created = true;
-    url.pathname = '/' + dbName;
-    db = await new DataSource({ type: 'postgres', url: url.href, synchronize: false }).initialize();
-    await db.query('CREATE EXTENSION IF NOT EXISTS "uuid-ossp" SCHEMA pg_catalog; CREATE SCHEMA schema_order');
-    await runner({
-      databaseUrl: url.href, dir: 'migrations/order-service', migrationsTable: 'pgmigrations',
-      schema: 'schema_order', direction: 'up',
-    });
+  beforeAll(() => {
+    db = database();
     repo = new CheckoutAttemptRepository(db);
-  }, 30000);
-
-  afterAll(async () => {
-    if (db?.isInitialized) await db.destroy();
-    try {
-      if (created) await admin.query('DROP DATABASE ' + dbName);
-    } finally {
-      await admin?.end();
-    }
-  }, 15000);
+  });
 
   it('converges simultaneous retries and different device keys onto one durable result', async () => {
     const customer = randomUUID();

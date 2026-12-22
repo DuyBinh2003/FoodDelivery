@@ -1,7 +1,9 @@
-import { Injectable, Inject, Logger, Optional } from '@nestjs/common';
+import { ConflictException, Injectable, Inject, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
+import { CheckoutPaymentRepository } from '@/modules/ledger/repositories/checkout-payment.repository.js';
+import { CHECKOUT_PAYMENT_KEY_PREFIX } from '@/modules/ledger/constants/payment-flow.js';
 import { WalletReadRepository } from '@/modules/ledger/repositories/wallet.read.repository.js';
 import { WalletWriteRepository } from '@/modules/ledger/repositories/wallet.write.repository.js';
 import { LedgerWriteRepository, type PostLedgerEntryParam } from '@/modules/ledger/repositories/ledger.write.repository.js';
@@ -34,6 +36,8 @@ export class ProcessPaymentUseCase {
     private readonly ledgerWriteRepo: LedgerWriteRepository,
     @InjectRepository(PaymentIntent)
     private readonly paymentIntentRepo: Repository<PaymentIntent>,
+    @Inject(CheckoutPaymentRepository)
+    private readonly checkoutPayments: Pick<CheckoutPaymentRepository, 'claimLegacyOrders'>,
     @Optional() @Inject(ConfigService)
     private readonly configService?: ConfigService,
   ) {}
@@ -79,9 +83,11 @@ export class ProcessPaymentUseCase {
   }
 
   async execute(dto: ProcessPaymentDto) {
-    // Check if idempotency key or payment intent already exists
+    if (dto.idempotencyKey.toUpperCase().startsWith(CHECKOUT_PAYMENT_KEY_PREFIX)) {
+      throw new ConflictException('Idempotency key is reserved for checkout payment');
+    }
     const existingIntent = await this.paymentIntentRepo.findOne({
-      where: { idempotency_key: dto.idempotencyKey },
+      where: { idempotency_key: dto.idempotencyKey, checkout_request_id: IsNull() },
     });
     if (existingIntent) {
       return {
@@ -89,6 +95,8 @@ export class ProcessPaymentUseCase {
         alreadyProcessed: true,
       };
     }
+
+    await this.checkoutPayments.claimLegacyOrders([dto.orderId]);
 
     if (dto.paymentMethod === PaymentMethodType.COD) {
       const intent = this.paymentIntentRepo.create({

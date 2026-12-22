@@ -2,7 +2,8 @@
  * TRACEABILITY HEADER
  * Task Code: enterprise-voucher-management-engine
  * Requirement: Enterprise Multi-Layer Stacking, High-Concurrency Claim, Two-Phase Reservation & Emergency Kill Switch
- * Implementation Plan: docs/plans/platform/enterprise-voucher-management-engine.md
+ * @trace docs/business/promotions/vouchers.md
+ * @trace docs/engineering/services/order-service.md
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -20,6 +21,7 @@ import { UserVoucherStatus } from '@/modules/orders/enums/user-voucher-status.en
 import { ReservationStatus } from '@/modules/orders/enums/reservation-status.enum.js';
 import { Voucher } from '@/modules/orders/entities/voucher.entity.js';
 import { Campaign } from '@/modules/orders/entities/campaign.entity.js';
+import type { VoucherRepository } from '@/modules/orders/repositories/voucher.repository.js';
 import { ConflictException, ForbiddenException, BadRequestException } from '@nestjs/common';
 
 describe('Enterprise Voucher Management Engine Test Suite', () => {
@@ -235,6 +237,10 @@ describe('Enterprise Voucher Management Engine Test Suite', () => {
         ]),
       ),
       atomicIncrementUsedQuantity: vi.fn(() => Promise.resolve(true)),
+      withVoucherCapacity: vi.fn((_voucherIds: string[], operation: (repository: VoucherRepository) => Promise<unknown>) =>
+        operation(mockVoucherRepo)),
+      hasVoucherCapacity: vi.fn(() => Promise.resolve(true)),
+      hasCampaignCapacity: vi.fn(() => Promise.resolve(true)),
       updateCampaignSpent: vi.fn(() => Promise.resolve()),
       updateMerchantBudgetSpent: vi.fn(() => Promise.resolve()),
       createUsage: vi.fn((data: any) => Promise.resolve({ id: 'usage-01', ...data })),
@@ -411,11 +417,12 @@ describe('Enterprise Voucher Management Engine Test Suite', () => {
     });
 
     it('EC-04: Làm tròn tiền Co-Funding khớp đúng 100% không lệch đồng nào', async () => {
-      mockVoucherRepo.findReservationsByOrder.mockResolvedValueOnce([
+      mockVoucherRepo.findReservationsByOrder.mockResolvedValue([
         {
           id: 'res-odd',
           order_id: 'order-odd',
           voucher_id: 'v-plat-01',
+          status: ReservationStatus.LOCKED,
           discount_amount: 33333,
           voucher: {
             ...sampleVouchers[2],

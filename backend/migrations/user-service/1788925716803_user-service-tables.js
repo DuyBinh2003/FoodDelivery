@@ -134,6 +134,24 @@ export const up = (pgm) => {
   pgm.createIndex({ schema, name: 't_loyalty_transaction' }, 'wallet_id', { ifNotExists: true });
   pgm.createIndex({ schema, name: 't_loyalty_transaction' }, 'user_id', { ifNotExists: true });
   pgm.createIndex({ schema, name: 't_loyalty_transaction' }, 'idempotency_key', { ifNotExists: true });
+
+  const checkoutPoints = { schema, name: 't_checkout_points' };
+  pgm.createTable(checkoutPoints, {
+    id: { type: 'uuid', primaryKey: true, default: pgm.func('uuid_generate_v4()') },
+    order_id: { type: 'uuid', notNull: true, unique: true },
+    customer_id: { type: 'uuid', notNull: true, references: { schema, name: 'm_user' }, onDelete: 'RESTRICT' },
+    wallet_id: { type: 'uuid', references: { schema, name: 'm_loyalty_wallet' }, onDelete: 'RESTRICT' },
+    points: { type: 'bigint', notNull: true, check: 'points BETWEEN 100 AND 9007199254740991' },
+    status: { type: 'varchar(20)', notNull: true },
+    created_at: { type: 'timestamptz', notNull: true, default: pgm.func('current_timestamp') },
+    updated_at: { type: 'timestamptz', notNull: true, default: pgm.func('current_timestamp') },
+    is_deleted: { type: 'boolean', notNull: true, default: false },
+  }, { ifNotExists: true });
+  pgm.addConstraint(checkoutPoints, 'checkout_points_status_check', {
+    check: `(status IN ('HELD', 'COMMITTED') AND wallet_id IS NOT NULL)
+        OR status = 'RELEASED'
+        OR (status = 'INSUFFICIENT' AND wallet_id IS NULL)`,
+  });
 };
 
 /**
@@ -143,6 +161,7 @@ export const up = (pgm) => {
  */
 export const down = (pgm) => {
   const schema = 'schema_user';
+  pgm.dropTable({ schema, name: 't_checkout_points' }, { ifExists: true });
   pgm.dropTable({ schema, name: 't_loyalty_transaction' }, { ifExists: true, cascade: true });
   pgm.dropTable({ schema, name: 'm_loyalty_wallet' }, { ifExists: true, cascade: true });
   pgm.dropIndex({ schema, name: 't_registration_request' }, ['user_id', 'type'], { name: 'idx_unique_user_reg_active', ifExists: true });

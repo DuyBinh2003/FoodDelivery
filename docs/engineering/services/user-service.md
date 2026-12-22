@@ -58,6 +58,18 @@ Các controller [người dùng](../../../backend/apps/user-service/src/modules/
 | GET | `/internal/loyalty/checkout/:userId` | UUID khách | 200 số dư và hạng cho [báo giá](order-service.md). [Truy vấn](../../../backend/apps/user-service/src/modules/loyalty/usecases/get-checkout-loyalty.usecase.ts) trả 0 và BRONZE nếu chưa có ví, không tạo ví. [Test](../../../backend/apps/user-service/src/modules/loyalty/tests/get-checkout-loyalty.spec.ts) |
 | GET | `/internal/loyalty/wallet/:userId` | userId | 200 ví, tiến độ hạng và giao dịch |
 
+### Giữ và chốt điểm của phiên checkout
+
+[Order](order-service.md) gửi [POST /internal/checkout/points](../../../backend/apps/user-service/src/modules/loyalty/checkout-points.internal.controller.ts) với header `x-checkout-token`, `order_id`, `customer_id`, `points` và `action`. [Use case](../../../backend/apps/user-service/src/modules/loyalty/usecases/checkout-points.usecase.ts) trả HTTP 200 với trạng thái đã lưu. Sai xác thực trả 401. Dùng lại mã đơn với khách hoặc số điểm khác trả 409.
+
+- `HOLD` giảm số dư khả dụng một lần. Thiếu điểm ghi `INSUFFICIENT` để gửi lặp không làm thay đổi kết quả.
+- `COMMIT` ghi lịch sử đổi điểm với khóa `burn_order_<order_id>`. Số dư đã trừ khi giữ.
+- `RELEASE` trả lại điểm đang giữ đúng một lần. Nếu lệnh đến trước `HOLD`, trạng thái `RELEASED` chặn lệnh giữ đến trễ. Hoàn điểm sau khi chốt là nghiệp vụ riêng.
+
+[Kho ghi](../../../backend/apps/user-service/src/modules/loyalty/repositories/checkout-points.write.repository.ts) khóa theo đơn, lưu `schema_user.t_checkout_points` theo [migration User](../../../backend/migrations/user-service/1788925716803_user-service-tables.js). Kiểm tra [HTTP và nghiệp vụ](../../../backend/apps/user-service/src/modules/loyalty/tests/checkout-points.spec.ts) cùng [tranh chấp trên PostgreSQL](../../../backend/apps/user-service/src/modules/loyalty/tests/checkout-points.e2e-spec.ts).
+
+[Các luồng ghi điểm](../../../backend/apps/user-service/src/modules/loyalty/repositories/loyalty.repository.ts) khóa cùng dòng ví trước khi cộng, trừ hoặc hoàn điểm. Ghi số dư và giao dịch trong cùng lần commit để thao tác xen kẽ không ghi đè khoản đang giữ.
+
 ## Nơi lưu dữ liệu và phạm vi kiểm thử
 
 | Bảng trong schema_user | Kiểu và ràng buộc chính | Bằng chứng |

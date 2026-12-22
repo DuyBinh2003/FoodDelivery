@@ -1,3 +1,9 @@
+/**
+ * @file process-payment.spec.ts
+ * @description Public payment intent creation, settlement and replay.
+ * @trace docs/business/payment/README.md
+ * @trace docs/engineering/services/payment-service.md
+ */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ProcessPaymentUseCase } from '@/modules/ledger/usecases/process-payment.usecase.js';
 import { PaymentMethodType } from '@/modules/ledger/dto/process-payment.dto.js';
@@ -32,6 +38,7 @@ describe('ProcessPaymentUseCase', () => {
       mockWalletWriteRepo,
       mockLedgerWriteRepo,
       mockPaymentIntentRepo,
+      { claimLegacyOrders: vi.fn() },
     );
   });
 

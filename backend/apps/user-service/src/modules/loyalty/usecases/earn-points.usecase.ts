@@ -21,63 +21,56 @@ export class EarnPointsUseCase {
   async execute(dto: EarnPointsDto): Promise<EarnPointsResult> {
     const { user_id, order_id, qualifying_amount, idempotency_key } = dto;
 
-    // 1. Kiểm tra tính lũy đẳng (Idempotency)
-    const existingTx = await this.loyaltyRepo.findTransactionByIdempotencyKey(idempotency_key);
-    if (existingTx) {
-      this.logger.log(`Idempotent earn request detected for key: ${idempotency_key}`);
-      const wallet = await this.loyaltyRepo.getOrCreateWallet(user_id);
+    return this.loyaltyRepo.withLockedWallet(user_id, async (wallet, manager) => {
+      const existingTx = await this.loyaltyRepo.findTransactionByIdempotencyKey(idempotency_key, manager);
+      if (existingTx) {
+        this.logger.log(`Idempotent earn request detected for key: ${idempotency_key}`);
+        return {
+          success: true,
+          points_earned: existingTx.points,
+          new_balance: wallet.available_points,
+          new_tier: wallet.tier,
+          transaction_id: existingTx.id,
+        };
+      }
+
+      // Mỗi 1.000 VND tiền món đủ điều kiện được một điểm cơ bản.
+      const basePoints = Math.floor(qualifying_amount / 1000);
+      const tierConfig = TIER_CONFIGS[wallet.tier] || TIER_CONFIGS[MembershipTier.BRONZE];
+      const earnedPoints = Math.floor(basePoints * tierConfig.earnMultiplier);
+
+      if (earnedPoints <= 0) {
+        return {
+          success: true,
+          points_earned: 0,
+          new_balance: wallet.available_points,
+          new_tier: wallet.tier,
+        };
+      }
+
+      wallet.available_points += earnedPoints;
+      wallet.lifetime_points += earnedPoints;
+      wallet.tier = calculateTier(wallet.lifetime_points);
+      await this.loyaltyRepo.saveWallet(wallet, manager);
+
+      const tx = await this.loyaltyRepo.recordTransaction({
+        wallet_id: wallet.id,
+        user_id,
+        transaction_type: LoyaltyTransactionType.EARN,
+        points: earnedPoints,
+        balance_after: wallet.available_points,
+        reference_type: LoyaltyReferenceType.ORDER,
+        reference_id: order_id,
+        idempotency_key,
+        description: `Tích ${earnedPoints} điểm từ đơn hàng #${order_id} (Hạng ${wallet.tier} - Hệ số ${tierConfig.earnMultiplier}x)`,
+      }, manager);
       return {
         success: true,
-        points_earned: existingTx.points,
+        points_earned: earnedPoints,
         new_balance: wallet.available_points,
         new_tier: wallet.tier,
-        transaction_id: existingTx.id,
+        transaction_id: tx.id,
       };
-    }
-
-    // 2. Lấy ví điểm
-    const wallet = await this.loyaltyRepo.getOrCreateWallet(user_id);
-
-    // 3. Tính điểm cơ bản: Mỗi 1.000 VND tiền món = 1 điểm
-    const basePoints = Math.floor(qualifying_amount / 1000);
-    const tierConfig = TIER_CONFIGS[wallet.tier] || TIER_CONFIGS[MembershipTier.BRONZE];
-    const earnedPoints = Math.floor(basePoints * tierConfig.earnMultiplier);
-
-    if (earnedPoints <= 0) {
-      return {
-        success: true,
-        points_earned: 0,
-        new_balance: wallet.available_points,
-        new_tier: wallet.tier,
-      };
-    }
-
-    // 4. Cộng điểm & cập nhật Hạng thành viên tự động
-    wallet.available_points += earnedPoints;
-    wallet.lifetime_points += earnedPoints;
-    wallet.tier = calculateTier(wallet.lifetime_points);
-
-    await this.loyaltyRepo.saveWallet(wallet);
-
-    // 5. Ghi nhật ký giao dịch bất biến
-    const tx = await this.loyaltyRepo.recordTransaction({
-      wallet_id: wallet.id,
-      user_id,
-      transaction_type: LoyaltyTransactionType.EARN,
-      points: earnedPoints,
-      balance_after: wallet.available_points,
-      reference_type: LoyaltyReferenceType.ORDER,
-      reference_id: order_id,
-      idempotency_key,
-      description: `Tích ${earnedPoints} điểm từ đơn hàng #${order_id} (Hạng ${wallet.tier} - Hệ số ${tierConfig.earnMultiplier}x)`,
     });
-
-    return {
-      success: true,
-      points_earned: earnedPoints,
-      new_balance: wallet.available_points,
-      new_tier: wallet.tier,
-      transaction_id: tx.id,
-    };
   }
 }

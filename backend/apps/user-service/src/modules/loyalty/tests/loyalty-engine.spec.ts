@@ -2,14 +2,16 @@
  * @file loyalty-engine.spec.ts
  * @description Unit tests for Loyalty Points & Rewards Engine (Tích điểm, quy đổi và hoàn trả điểm thưởng)
  * @traceability
- *   - Plan: docs/plans/platform/loyalty-points-rewards-engine.md
- *   - Doc: docs/engineering/services/user-service.md
+ * @trace docs/business/promotions/loyalty.md
+ * @trace docs/engineering/services/user-service.md
  *   - Scenarios: Happy Path, Edge Cases, Error / Rejection Flow
  *   - Use Cases: BurnPointsUseCase, EarnPointsUseCase, RefundPointsUseCase, GetLoyaltyProfileUseCase
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
+import type { EntityManager } from 'typeorm';
 import { BurnPointsUseCase } from '@/modules/loyalty/usecases/burn-points.usecase.js';
 import { EarnPointsUseCase } from '@/modules/loyalty/usecases/earn-points.usecase.js';
 import { RefundPointsUseCase } from '@/modules/loyalty/usecases/refund-points.usecase.js';
@@ -22,7 +24,8 @@ import type { LoyaltyTransaction } from '@/modules/loyalty/entities/loyalty-tran
 
 describe('Loyalty Points & Rewards Engine', () => {
   let mockLoyaltyRepo: {
-    getOrCreateWallet: ReturnType<typeof vi.fn>;
+    withLockedWallet: ReturnType<typeof vi.fn>;
+    getOrCreateWallet: Mock<LoyaltyRepository['getOrCreateWallet']>;
     findWalletByUserId: ReturnType<typeof vi.fn>;
     findTransactionByIdempotencyKey: ReturnType<typeof vi.fn>;
     saveWallet: ReturnType<typeof vi.fn>;
@@ -37,9 +40,14 @@ describe('Loyalty Points & Rewards Engine', () => {
 
   const sampleUserId = 'user-uuid-1234';
   const sampleOrderId = 'order-uuid-5678';
+  const manager = {} as EntityManager;
 
   beforeEach(() => {
     mockLoyaltyRepo = {
+      withLockedWallet: vi.fn(async (userId: string, work: (wallet: LoyaltyWallet, tx: EntityManager) => Promise<unknown>) => {
+        const wallet: LoyaltyWallet = await mockLoyaltyRepo.getOrCreateWallet(userId);
+        return work(wallet, manager);
+      }),
       getOrCreateWallet: vi.fn(),
       findWalletByUserId: vi.fn(),
       findTransactionByIdempotencyKey: vi.fn(),
@@ -88,6 +96,7 @@ describe('Loyalty Points & Rewards Engine', () => {
 
       expect(mockLoyaltyRepo.saveWallet).toHaveBeenCalledWith(
         expect.objectContaining({ available_points: 500 }),
+        manager,
       );
       expect(mockLoyaltyRepo.recordTransaction).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -96,6 +105,7 @@ describe('Loyalty Points & Rewards Engine', () => {
           balance_after: 500,
           reference_id: sampleOrderId,
         }),
+        manager,
       );
     });
 
@@ -131,6 +141,7 @@ describe('Loyalty Points & Rewards Engine', () => {
           available_points: 300,
           lifetime_points: 600,
         }),
+        manager,
       );
     });
 
@@ -204,6 +215,7 @@ describe('Loyalty Points & Rewards Engine', () => {
 
       expect(mockLoyaltyRepo.saveWallet).toHaveBeenCalledWith(
         expect.objectContaining({ available_points: 1000 }),
+        manager,
       );
       expect(mockLoyaltyRepo.recordTransaction).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -211,6 +223,7 @@ describe('Loyalty Points & Rewards Engine', () => {
           points: 500,
           balance_after: 1000,
         }),
+        manager,
       );
     });
 
@@ -354,6 +367,7 @@ describe('Loyalty Points & Rewards Engine', () => {
       expect(result.new_tier).toBe(MembershipTier.SILVER);
       expect(mockLoyaltyRepo.saveWallet).toHaveBeenCalledWith(
         expect.objectContaining({ tier: MembershipTier.SILVER }),
+        manager,
       );
     });
 

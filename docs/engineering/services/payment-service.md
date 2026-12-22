@@ -4,7 +4,24 @@
 
 Payment Service ở cổng **4007** quản lý yêu cầu thanh toán, tài khoản ví, sổ cái và yêu cầu rút. Khi tra một đơn, tách kết quả [tạo đơn](order-service.md), bằng chứng thu tiền và bút toán. Một thao tác ghi thành công ở một nơi chưa đủ chứng minh các bước sau đã xong.
 
-## Kiểm tra theo phương thức
+## Thu tiền cho phiên checkout nội bộ
+
+[Order](order-service.md) gửi `POST /internal/checkout/payment` kèm `x-checkout-token`. [DTO](../../../backend/apps/payment-service/src/modules/ledger/dto/checkout-payment.dto.ts) nhận mã đơn, khách, quán, phương thức, số tiền VND, hạn UTC, mã yêu cầu và thao tác. [Use case](../../../backend/apps/payment-service/src/modules/ledger/usecases/checkout-payment.usecase.ts) khóa theo đơn, so lại điều kiện ban đầu và trả [biên nhận](../../../backend/libs/common/src/checkout/checkout-contract.ts) HTTP 200. Sai xác thực trả 401, khác chủ trả 404, xung đột điều kiện trả 409.
+
+| Thao tác | Điều kiện và kết quả |
+| --- | --- |
+| `START` | COD ghi `PENDING_COD`. Ví ghi bút toán kép vào tài khoản chờ đối soát cùng giao dịch với biên nhận. Cổng trực tuyến dùng mã tham chiếu riêng, URL chỉ phục vụ mở trang trả tiền. |
+| `STATUS` | Đọc kết quả đã lưu. Trạng thái chưa rõ khi đến hạn hoặc bằng chứng mâu thuẫn yêu cầu `REVIEW`. |
+| `RETRY` | Chỉ khởi tạo giao dịch mới sau `FAILED`, cùng phương thức, còn hạn và có mã yêu cầu mới. |
+| `CANCEL` | Chỉ hủy giao dịch hiện tại đã xác định thất bại. Kiểm tra kết quả trả về trước khi nhả ưu đãi. |
+
+[Xử lý thông báo](../../../backend/apps/payment-service/src/modules/ledger/services/checkout-gateway-notification.ts) đối chiếu chữ ký qua [gateway](../../../backend/apps/payment-service/src/modules/ledger/services/payment-gateway.service.ts), mã tham chiếu, phương thức, số tiền, nội dung và thời điểm thanh toán. Hai hàm nhận thông báo đã được kiểm thử trực tiếp, chưa nối vào webhook công khai. Không dùng URL trả về hoặc nút mô phỏng để xác nhận thu. Bút toán thu ví tách khỏi quyết toán cho đối tác.
+
+[Cấu hình sandbox](../../../.env.example) cần `CHECKOUT_PAYMENT_RETURN_URL`. VNPay cần `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`. MoMo cần `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY`, `MOMO_ENDPOINT` và `CHECKOUT_MOMO_IPN_URL`. Dùng cấu hình riêng cho môi trường kiểm thử. Đối chiếu [test nghiệp vụ](../../../backend/apps/payment-service/src/modules/ledger/tests/checkout-payment.spec.ts) và [test PostgreSQL](../../../backend/apps/payment-service/src/modules/ledger/tests/checkout-payment.e2e-spec.ts).
+
+[Kho thanh toán](../../../backend/apps/payment-service/src/modules/ledger/repositories/checkout-payment.repository.ts) ghi nhận luồng xử lý theo mã đơn trong `schema_payment.t_payment_order_flow`. Các đường tạo thanh toán cũ và mới khóa cùng một đơn để tránh thu hai lần. `t_payment_intent` lưu mã yêu cầu checkout duy nhất và đánh số các lần thử theo đơn. Mã tham chiếu cổng của checkout có tiền tố `CKO`. Webhook cũ không xử lý nhóm mã này. Nếu chưa xác minh được kết quả tạo giao dịch, `REVIEW` giữ nguyên cả khi nhận thêm bằng chứng từ cổng.
+
+## Kiểm tra theo phương thức trên web hiện hành
 
 | Điểm vào | Hành vi quan sát được trong code | Kiểm chứng |
 | --- | --- | --- |

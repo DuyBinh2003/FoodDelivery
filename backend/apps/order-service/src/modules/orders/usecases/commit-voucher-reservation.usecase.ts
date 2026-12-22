@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { VoucherRepository } from '@/modules/orders/repositories/voucher.repository.js';
 import { PromotionRedisRepository } from '@/modules/orders/repositories/promotion.redis.repository.js';
 import { UserVoucherStatus } from '@/modules/orders/enums/user-voucher-status.enum.js';
@@ -27,16 +27,29 @@ export class CommitVoucherReservationUseCase {
 
   constructor(
     private readonly voucherRepo: VoucherRepository,
-    private readonly promoRedisRepo: PromotionRedisRepository,
+    @Inject(PromotionRedisRepository) private readonly promoRedisRepo: Pick<PromotionRedisRepository, 'releaseReservation'>,
     @Optional() calculator?: VoucherCalculatorService,
   ) {
     this.calculator = calculator ?? new VoucherCalculatorService();
   }
 
   async execute(input: CommitVoucherInput): Promise<CommitVoucherOutput> {
+    const initial = await this.voucherRepo.findReservationsByOrder(input.orderId);
+    const voucherIds = initial.filter((reservation) => reservation.status === ReservationStatus.LOCKED)
+      .map((reservation) => reservation.voucher_id);
+    const result = await this.voucherRepo.withVoucherCapacity(voucherIds, (repository) =>
+      this.commit(repository, input));
+    if (result.committed_vouchers_count > 0 && !result.already_committed) {
+      await this.promoRedisRepo.releaseReservation(input.orderId, voucherIds, input.customerId);
+      this.logger.log(`Two-Phase Commit successfully finalized for order ${input.orderId}`);
+    }
+    return result;
+  }
+
+  private async commit(repository: VoucherRepository, input: CommitVoucherInput): Promise<CommitVoucherOutput> {
     const { orderId, customerId, restaurantId } = input;
 
-    const reservations = await this.voucherRepo.findReservationsByOrder(orderId);
+    const reservations = await repository.findReservationsByOrder(orderId);
     if (!reservations || reservations.length === 0) {
       throw new NotFoundException(`Không tìm thấy phiên giữ chỗ voucher cho đơn hàng ${orderId}`);
     }
@@ -65,37 +78,35 @@ export class CommitVoucherReservationUseCase {
     }
 
     let totalDiscount = 0;
-    const voucherIds: string[] = [];
-
     for (const res of lockedReservations) {
       const v = res.voucher;
-      voucherIds.push(res.voucher_id);
       const discount = Number(res.discount_amount);
       totalDiscount += discount;
-
-      // 1. Tăng atomic used_quantity
-      await this.voucherRepo.atomicIncrementUsedQuantity(res.voucher_id);
-
-      // 2. Tính toán phân bổ tài trợ chính xác (Platform / Merchant / Partner)
       const split = this.calculator.calculateFundingSplit(v, discount);
+      const restId = res.checkout_restaurant_id ?? restaurantId ?? v.restaurant_id ?? v.target_restaurant_id;
+      if (!(await repository.hasVoucherCapacity(res.voucher_id, customerId)) ||
+        !(await repository.atomicIncrementUsedQuantity(res.voucher_id))) {
+        throw new ConflictException('Mã đã chọn đã hết lượt sử dụng');
+      }
 
       if (v.campaign) {
-        await this.voucherRepo.updateCampaignSpent(v.campaign.id, discount);
-
-        if (v.campaign.sponsor_type === CampaignSponsor.CO_FUNDED) {
-          const restId = restaurantId || v.restaurant_id || v.target_restaurant_id;
-          if (restId && split.merchant_funded > 0) {
-            await this.voucherRepo.updateMerchantBudgetSpent(v.campaign.id, restId, split.merchant_funded);
-          }
+        const merchantFunded = v.campaign.sponsor_type === CampaignSponsor.CO_FUNDED && restId
+          ? split.merchant_funded : 0;
+        if (!(await repository.hasCampaignCapacity(v.campaign.id, discount, merchantFunded, restId))) {
+          throw new ConflictException('Ngân sách chiến dịch không đủ để chốt mã đã chọn');
+        }
+        await repository.updateCampaignSpent(v.campaign.id, discount);
+        if (restId && merchantFunded > 0) {
+          await repository.updateMerchantBudgetSpent(v.campaign.id, restId, merchantFunded);
         }
       }
 
       // 3. Ghi nhận Sổ Cái / t_voucher_usage
-      await this.voucherRepo.createUsage({
+      await repository.createUsage({
         voucher_id: res.voucher_id,
         order_id: orderId,
         customer_id: customerId,
-        restaurant_id: restaurantId || v.restaurant_id || v.target_restaurant_id || null,
+        restaurant_id: restId,
         discount_amount: discount,
         platform_funded_amount: split.platform_funded,
         merchant_funded_amount: split.merchant_funded,
@@ -105,24 +116,18 @@ export class CommitVoucherReservationUseCase {
 
       // 4. Cập nhật ví voucher của user sang USED (theo đúng user_voucher_id nếu có)
       if (res.user_voucher_id) {
-        await this.voucherRepo.updateUserVoucherStatus(
+        await repository.updateUserVoucherStatus(
           customerId,
           res.voucher_id,
           UserVoucherStatus.USED,
           res.user_voucher_id,
         );
       } else {
-        await this.voucherRepo.updateUserVoucherStatus(customerId, res.voucher_id, UserVoucherStatus.USED);
+        await repository.updateUserVoucherStatus(customerId, res.voucher_id, UserVoucherStatus.USED);
       }
     }
 
-    // 5. Chuyển reservation sang COMMITTED và dọn dẹp Redis
-    await this.voucherRepo.commitReservations(orderId);
-    await this.promoRedisRepo.releaseReservation(orderId, voucherIds, customerId);
-
-    this.logger.log(
-      `Two-Phase Commit successfully finalized for order ${orderId} (Vouchers: ${voucherIds.join(', ')})`,
-    );
+    await repository.commitReservations(orderId);
 
     return {
       success: true,

@@ -1,6 +1,6 @@
 import { Controller, Post, Get, Body, Query, HttpCode, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
-import { PaymentGatewayService } from '@/modules/ledger/services/payment-gateway.service.js';
+import { CreateGatewayPaymentUrlUseCase } from '@/modules/ledger/usecases/create-gateway-payment-url.usecase.js';
 import { ProcessGatewayWebhookUseCase } from '@/modules/ledger/usecases/process-gateway-webhook.usecase.js';
 import { CreateGatewayPaymentUrlDto } from '@/modules/ledger/dto/create-gateway-payment-url.dto.js';
 import { VnPayWebhookDto } from '@/modules/ledger/dto/vnpay-webhook.dto.js';
@@ -11,14 +11,14 @@ export class PaymentGatewayController {
   private readonly logger = new Logger(PaymentGatewayController.name);
 
   constructor(
-    private readonly gatewayService: PaymentGatewayService,
+    private readonly createGatewayPayment: CreateGatewayPaymentUrlUseCase,
     private readonly webhookUseCase: ProcessGatewayWebhookUseCase,
   ) {}
 
   @Post('gateway/create-url')
   @HttpCode(HttpStatus.OK)
   createPaymentUrl(@Body() dto: CreateGatewayPaymentUrlDto) {
-    return this.gatewayService.createPaymentUrl(dto);
+    return this.createGatewayPayment.execute(dto);
   }
 
   @Post('webhooks/vnpay')

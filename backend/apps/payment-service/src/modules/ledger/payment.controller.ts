@@ -1,6 +1,6 @@
 import { Controller, Post, Get, Body, Param, ParseUUIDPipe } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { ProcessPaymentUseCase } from '@/modules/ledger/usecases/process-payment.usecase.js';
 import { LedgerReadRepository } from '@/modules/ledger/repositories/ledger.read.repository.js';
 import { PaymentIntent } from '@/modules/ledger/entities/payment-intent.entity.js';
@@ -23,7 +23,7 @@ export class PaymentController {
   @Get('order/:orderId')
   async getPaymentByOrderId(@Param('orderId', ParseUUIDPipe) orderId: string) {
     const paymentIntent = await this.paymentIntentRepo.findOne({
-      where: { order_id: orderId, is_deleted: false },
+      where: { order_id: orderId, checkout_request_id: IsNull(), is_deleted: false },
       order: { created_at: 'DESC' },
     });
 

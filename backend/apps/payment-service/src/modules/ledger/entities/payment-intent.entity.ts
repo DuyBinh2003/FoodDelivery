@@ -41,6 +41,24 @@ export class PaymentIntent {
   @Column({ type: 'timestamptz' })
   expires_at: Date;
 
+  @Column({ type: 'uuid', nullable: true, unique: true })
+  checkout_request_id: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  checkout_restaurant_id: string | null;
+
+  @Column({ type: 'integer', nullable: true })
+  checkout_attempt: number | null;
+
+  @Column({ type: 'varchar', length: 100, nullable: true, unique: true })
+  gateway_reference: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  payment_url: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  paid_at: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   created_at: Date;
 

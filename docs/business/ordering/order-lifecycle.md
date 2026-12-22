@@ -6,6 +6,7 @@ Dựa vào bước gần nhất để xác định ai cần hành động tiếp
 
 | Bước | Ai đang xử lý? | Câu hỏi cần trả lời |
 | --- | --- | --- |
+| [Chờ thanh toán](../payment/README.md) | Khách chọn trả trước | Đã xác minh thu tiền để chuyển quán chưa? |
 | Chờ tiếp nhận | [Nhà hàng](../restaurant/README.md) | Quán đã nhận đơn chưa? |
 | Đã nhận, đang chế biến | Nhà hàng | Món đã sẵn sàng để lấy chưa? |
 | Sẵn sàng bàn giao | Quán và [tài xế](../delivery/README.md) | Tài xế đã nhận món chưa? |

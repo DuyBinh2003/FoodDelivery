@@ -2,7 +2,8 @@
  * @file payment-security-hardening.spec.ts
  * @description Unit tests for Payment Service Security Hardening (Constant-Time Verification & Simulation Lockout)
  * @traceability
- *   - Plan: docs/plans/platform/security-hardening-pre-deployment-patch.md
+ * @trace docs/business/payment/README.md
+ * @trace docs/engineering/services/payment-service.md
  *   - Issues: #101 (Pre-Deployment Security Hardening)
  *   - Scenarios: Happy Path, Edge Cases, Error & Security Rejection Flow
  *   - Use Cases: PaymentGatewayService, PaymentGatewayController
@@ -12,6 +13,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PaymentGatewayService } from '@/modules/ledger/services/payment-gateway.service.js';
+import { CreateGatewayPaymentUrlUseCase } from '@/modules/ledger/usecases/create-gateway-payment-url.usecase.js';
 import { PaymentGatewayController } from '@/modules/ledger/payment-gateway.controller.js';
 import type { ProcessGatewayWebhookUseCase } from '@/modules/ledger/usecases/process-gateway-webhook.usecase.js';
 import type { ConfigService } from '@nestjs/config';
@@ -45,7 +47,7 @@ describe('Payment Service Security Hardening Suite', () => {
 
     service = new PaymentGatewayService(mockConfigService as unknown as ConfigService);
     controller = new PaymentGatewayController(
-      service,
+      new CreateGatewayPaymentUrlUseCase({ claimLegacyOrders: vi.fn() }, service),
       mockWebhookUseCase as unknown as ProcessGatewayWebhookUseCase,
     );
   });

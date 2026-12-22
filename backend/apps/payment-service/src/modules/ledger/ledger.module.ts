@@ -23,6 +23,7 @@ import { DisputeRefundUseCase } from '@/modules/ledger/usecases/dispute-refund.u
 import { SettleTripCommissionUseCase } from '@/modules/ledger/usecases/settle-trip-commission.usecase.js';
 import { GetPlatformTreasuryUseCase } from '@/modules/ledger/usecases/get-platform-treasury.usecase.js';
 import { ProcessPaymentUseCase } from '@/modules/ledger/usecases/process-payment.usecase.js';
+import { CreateGatewayPaymentUrlUseCase } from '@/modules/ledger/usecases/create-gateway-payment-url.usecase.js';
 import { ProcessGatewayWebhookUseCase } from '@/modules/ledger/usecases/process-gateway-webhook.usecase.js';
 import { PaymentGatewayService } from '@/modules/ledger/services/payment-gateway.service.js';
 import { WithdrawalUseCase } from '@/modules/ledger/usecases/withdrawal.usecase.js';
@@ -32,6 +33,11 @@ import { LedgerController } from '@/modules/ledger/ledger.controller.js';
 import { PaymentController } from '@/modules/ledger/payment.controller.js';
 import { PaymentGatewayController } from '@/modules/ledger/payment-gateway.controller.js';
 import { LedgerInternalController } from '@/modules/ledger/ledger.internal.controller.js';
+
+import { CheckoutInternalGuard } from '@/common/checkout/checkout-internal.guard.js';
+import { CheckoutPaymentRepository } from '@/modules/ledger/repositories/checkout-payment.repository.js';
+import { CheckoutPaymentUseCase } from '@/modules/ledger/usecases/checkout-payment.usecase.js';
+import { CheckoutPaymentInternalController } from '@/modules/ledger/checkout-payment.internal.controller.js';
 
 @Module({
   imports: [
@@ -52,8 +58,12 @@ import { LedgerInternalController } from '@/modules/ledger/ledger.internal.contr
     PaymentController,
     PaymentGatewayController,
     LedgerInternalController,
+    CheckoutPaymentInternalController,
   ],
   providers: [
+    CheckoutInternalGuard,
+    CheckoutPaymentRepository,
+    CheckoutPaymentUseCase,
     WalletReadRepository,
     WalletWriteRepository,
     LedgerReadRepository,
@@ -64,6 +74,7 @@ import { LedgerInternalController } from '@/modules/ledger/ledger.internal.contr
     TopupWalletUseCase,
     DisputeRefundUseCase,
     ProcessPaymentUseCase,
+    CreateGatewayPaymentUrlUseCase,
     ProcessGatewayWebhookUseCase,
     PaymentGatewayService,
     SettleTripCommissionUseCase,
@@ -71,11 +82,13 @@ import { LedgerInternalController } from '@/modules/ledger/ledger.internal.contr
     WithdrawalUseCase,
   ],
   exports: [
+    CheckoutPaymentUseCase,
     WalletReadRepository,
     WalletWriteRepository,
     LedgerReadRepository,
     LedgerWriteRepository,
     PaymentGatewayService,
+    CreateGatewayPaymentUrlUseCase,
     ProcessGatewayWebhookUseCase,
     CreateWalletUseCase,
     RecordLedgerTransactionUseCase,

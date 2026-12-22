@@ -2,10 +2,12 @@
  * @file voucher-settlement.spec.ts
  * @description Unit tests for Voucher Sponsorship Financial Settlement in ProcessPaymentUseCase
  *   and Gateway Webhook Voucher Commit/Release integration.
- * @trace docs/plans/platform/voucher-system-enterprise-upgrade.md # Section 4.2 & 6.1
+ * @trace docs/business/promotions/vouchers.md
+ * @trace docs/engineering/services/payment-service.md
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
+import { ConflictException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { Repository } from 'typeorm';
 import { ProcessPaymentUseCase } from '@/modules/ledger/usecases/process-payment.usecase.js';
@@ -36,10 +38,12 @@ describe('Payment Service Voucher Settlement & Webhook Lifecycle', () => {
   let mockIdempotencyRepo: { findOne: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; save: ReturnType<typeof vi.fn> };
 
   let processPaymentUseCase: ProcessPaymentUseCase;
+  let claimLegacyOrders: Mock<(orderIds: string[]) => Promise<void>>;
   let gatewayService: PaymentGatewayService;
   let webhookUseCase: ProcessGatewayWebhookUseCase;
 
   beforeEach(() => {
+    claimLegacyOrders = vi.fn<(orderIds: string[]) => Promise<void>>();
     mockWalletReadRepo = {
       getWalletByOwner: vi.fn(),
       getWalletById: vi.fn().mockResolvedValue(null),
@@ -80,6 +84,7 @@ describe('Payment Service Voucher Settlement & Webhook Lifecycle', () => {
       mockWalletWriteRepo as unknown as WalletWriteRepository,
       mockLedgerWriteRepo as unknown as LedgerWriteRepository,
       mockPaymentIntentRepo as unknown as Repository<PaymentIntent>,
+      { claimLegacyOrders: vi.fn() },
       mockConfigService as unknown as ConfigService,
     );
 
@@ -89,6 +94,7 @@ describe('Payment Service Voucher Settlement & Webhook Lifecycle', () => {
       mockTopupUseCase as unknown as TopupWalletUseCase,
       mockWalletReadRepo as unknown as WalletReadRepository,
       mockIdempotencyRepo as unknown as Repository<IdempotencyKey>,
+      { claimLegacyOrders },
       mockConfigService as unknown as ConfigService,
     );
   });
@@ -297,6 +303,25 @@ describe('Payment Service Voucher Settlement & Webhook Lifecycle', () => {
   });
 
   describe('Error & Rejection Flows', () => {
+    it('blocks a legacy wallet callback fallback before changing checkout order vouchers', async () => {
+      vi.spyOn(gatewayService, 'verifyVnPaySignature').mockReturnValue(true);
+      claimLegacyOrders.mockRejectedValue(new ConflictException('Order is owned by a different payment flow'));
+      global.fetch = vi.fn().mockResolvedValue(Response.json({
+        customer_id: customerId,
+        restaurant_id: restaurantId,
+        applied_vouchers: [{ voucher_id: 'v-1' }],
+      }));
+      await expect(webhookUseCase.handleVnPayWebhook({
+        vnp_TmnCode: 'FIXTURE1', vnp_TxnRef: 'TXN_LEGACY', vnp_Amount: '9500000',
+        vnp_BankCode: 'NCB', vnp_TransactionNo: '300', vnp_ResponseCode: '00',
+        vnp_OrderInfo: 'Nap tien vi ' + orderId, vnp_SecureHash: 'fixture',
+      })).rejects.toThrow('different payment flow');
+      expect(claimLegacyOrders).toHaveBeenCalledWith([orderId]);
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(mockTopupUseCase.execute).not.toHaveBeenCalled();
+      expect(mockIdempotencyRepo.save).not.toHaveBeenCalled();
+    });
+
     it('ERR-01: Failed MoMo webhook releases reserved vouchers back to customer wallet', async () => {
       vi.spyOn(gatewayService, 'verifyMoMoSignature').mockReturnValue(true);
       global.fetch = vi.fn(async (input: string | URL | Request) => {

@@ -109,6 +109,10 @@ export class OrderRedisRepository implements OnModuleInit, OnModuleDestroy {
     return `${this.KEY_PREFIX}${orderId}`;
   }
 
+  async publishCheckoutOnce(order: InflightOrderData): Promise<void> {
+    await this.client.set(this.getKey(order.id), JSON.stringify(order), { EX: this.DEFAULT_TTL, NX: true });
+  }
+
   async saveInflightOrder(orderId: string, orderData: InflightOrderData, ttlSeconds = this.DEFAULT_TTL): Promise<void> {
     const key = this.getKey(orderId);
     await this.client.set(key, JSON.stringify(orderData), { EX: ttlSeconds });

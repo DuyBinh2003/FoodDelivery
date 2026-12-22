@@ -1,12 +1,13 @@
 /**
  * @file voucher-engine.spec.ts
  * @description Unit tests for Voucher & Promotion Engine (Validate, Apply, Revert, and Rule Constraints)
+ * @trace docs/business/promotions/vouchers.md
+ * @trace docs/engineering/services/order-service.md
  *
  * Traceability Matrix:
  * - Module: Order Service - Voucher Module
  * - Task Code: promotion-voucher-engine
  * - Issue: #75 (Hệ thống Voucher & Khuyến mại đa tầng tích hợp Sổ cái kép)
- * - Plan: docs/plans/platform/promotion-voucher-engine.md
  *
  * Test Scenarios:
  * 1. Happy Path (HP-01 -> HP-04):
@@ -54,6 +55,8 @@ describe('Voucher & Promotion Engine (Issue #75)', () => {
     createVoucher: ReturnType<typeof vi.fn>;
     findActiveVouchers: ReturnType<typeof vi.fn>;
     countUserUsage: ReturnType<typeof vi.fn>;
+    withVoucherCapacity: ReturnType<typeof vi.fn>;
+    hasVoucherCapacity: ReturnType<typeof vi.fn>;
     atomicIncrementUsedQuantity: ReturnType<typeof vi.fn>;
     atomicDecrementUsedQuantity: ReturnType<typeof vi.fn>;
     createUsage: ReturnType<typeof vi.fn>;
@@ -101,10 +104,13 @@ describe('Voucher & Promotion Engine (Issue #75)', () => {
   beforeEach(() => {
     mockVoucherRepo = {
       findByCode: vi.fn(),
-      findById: vi.fn(),
+      findById: vi.fn().mockResolvedValue(mockBaseVoucher),
       createVoucher: vi.fn(),
       findActiveVouchers: vi.fn(),
       countUserUsage: vi.fn().mockResolvedValue(0),
+      withVoucherCapacity: vi.fn((_voucherIds: string[], operation: (repository: VoucherRepository) => Promise<unknown>) =>
+        operation(mockVoucherRepo as unknown as VoucherRepository)),
+      hasVoucherCapacity: vi.fn().mockResolvedValue(true),
       atomicIncrementUsedQuantity: vi.fn().mockResolvedValue(true),
       atomicDecrementUsedQuantity: vi.fn().mockResolvedValue(true),
       createUsage: vi.fn(),

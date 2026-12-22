@@ -25,61 +25,54 @@ export class BurnPointsUseCase {
       throw new BadRequestException('Số điểm quy đổi tối thiểu là 100 điểm');
     }
 
-    // 1. Kiểm tra tính lũy đẳng (Idempotency Check)
-    const existingTx = await this.loyaltyRepo.findTransactionByIdempotencyKey(idempotency_key);
-    if (existingTx) {
-      this.logger.log(`Idempotent request detected for key: ${idempotency_key}`);
-      const wallet = await this.loyaltyRepo.getOrCreateWallet(user_id);
+    return this.loyaltyRepo.withLockedWallet(user_id, async (wallet, manager) => {
+      const existingTx = await this.loyaltyRepo.findTransactionByIdempotencyKey(idempotency_key, manager);
+      if (existingTx) {
+        this.logger.log(`Idempotent request detected for key: ${idempotency_key}`);
+        return {
+          success: true,
+          points_burned: Math.abs(existingTx.points),
+          discount_amount: Math.abs(existingTx.points) * BurnPointsUseCase.POINT_RATE_VND,
+          remaining_points: wallet.available_points,
+          transaction_id: existingTx.id,
+        };
+      }
+
+      const requestedDiscount = points * BurnPointsUseCase.POINT_RATE_VND;
+      if (max_discount_amount !== undefined && requestedDiscount > max_discount_amount) {
+        const allowedPoints = Math.floor(max_discount_amount / BurnPointsUseCase.POINT_RATE_VND);
+        throw new BadRequestException(
+          `Số điểm sử dụng (${points} điểm) vượt quá trần giảm giá cho phép (${allowedPoints} điểm)`,
+        );
+      }
+
+      if (wallet.available_points < points) {
+        throw new BadRequestException(
+          `Số điểm tích lũy không đủ (Hiện có: ${wallet.available_points}, Cần: ${points})`,
+        );
+      }
+
+      wallet.available_points -= points;
+      await this.loyaltyRepo.saveWallet(wallet, manager);
+      const tx = await this.loyaltyRepo.recordTransaction({
+        wallet_id: wallet.id,
+        user_id,
+        transaction_type: LoyaltyTransactionType.REDEEM_ORDER,
+        points: -points,
+        balance_after: wallet.available_points,
+        reference_type: LoyaltyReferenceType.ORDER,
+        reference_id: order_id,
+        idempotency_key,
+        description: `Sử dụng ${points} điểm giảm ${requestedDiscount.toLocaleString('vi-VN')} VND cho đơn hàng #${order_id}`,
+      }, manager);
+
       return {
         success: true,
-        points_burned: Math.abs(existingTx.points),
-        discount_amount: Math.abs(existingTx.points) * BurnPointsUseCase.POINT_RATE_VND,
+        points_burned: points,
+        discount_amount: requestedDiscount,
         remaining_points: wallet.available_points,
-        transaction_id: existingTx.id,
+        transaction_id: tx.id,
       };
-    }
-
-    // 2. Kiểm tra giới hạn trần giảm giá (Max 50% Subtotal)
-    const requestedDiscount = points * BurnPointsUseCase.POINT_RATE_VND;
-    if (max_discount_amount !== undefined && requestedDiscount > max_discount_amount) {
-      const allowedPoints = Math.floor(max_discount_amount / BurnPointsUseCase.POINT_RATE_VND);
-      throw new BadRequestException(
-        `Số điểm sử dụng (${points} điểm) vượt quá trần giảm giá cho phép (${allowedPoints} điểm)`,
-      );
-    }
-
-    // 3. Khởi tạo hoặc lấy ví điểm
-    const wallet = await this.loyaltyRepo.getOrCreateWallet(user_id);
-
-    // 4. Kiểm tra số dư điểm khả dụng
-    if (wallet.available_points < points) {
-      throw new BadRequestException(
-        `Số điểm tích lũy không đủ (Hiện có: ${wallet.available_points}, Cần: ${points})`,
-      );
-    }
-
-    // 5. Thực hiện trừ điểm và ghi sổ cái bất biến (Append-Only)
-    wallet.available_points -= points;
-    await this.loyaltyRepo.saveWallet(wallet);
-
-    const tx = await this.loyaltyRepo.recordTransaction({
-      wallet_id: wallet.id,
-      user_id,
-      transaction_type: LoyaltyTransactionType.REDEEM_ORDER,
-      points: -points,
-      balance_after: wallet.available_points,
-      reference_type: LoyaltyReferenceType.ORDER,
-      reference_id: order_id,
-      idempotency_key,
-      description: `Sử dụng ${points} điểm giảm ${requestedDiscount.toLocaleString('vi-VN')} VND cho đơn hàng #${order_id}`,
     });
-
-    return {
-      success: true,
-      points_burned: points,
-      discount_amount: requestedDiscount,
-      remaining_points: wallet.available_points,
-      transaction_id: tx.id,
-    };
   }
 }

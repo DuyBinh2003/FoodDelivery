@@ -41,6 +41,7 @@ export default () => ({
     restaurantUrl: process.env.RESTAURANT_SERVICE_URL,
     deliveryUrl: process.env.DELIVERY_SERVICE_URL,
     userUrl: process.env.USER_SERVICE_URL,
+    paymentUrl: process.env.PAYMENT_SERVICE_URL,
   },
   ai: {
     port: parseInt(process.env.AI_SERVICE_PORT || '5001', 10),

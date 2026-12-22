@@ -6,7 +6,8 @@
  * - Module: Payment Service - Ledger Module
  * - Task Code: payment-gateway-webhook
  * - Issue: #77 (Tích hợp Cổng thanh toán trực tuyến với Webhook Idempotency)
- * - Plan: docs/plans/platform/payment-gateway-webhook.md
+ * @trace docs/business/payment/README.md
+ * @trace docs/engineering/services/payment-service.md
  *
  * Test Scenarios:
  * 1. Happy Path (HP-01 -> HP-04):
@@ -100,6 +101,7 @@ describe('Payment Gateway & Webhook Idempotency (Issue #77)', () => {
       mockTopupWalletUseCase as unknown as TopupWalletUseCase,
       mockWalletReadRepo as unknown as WalletReadRepository,
       mockIdempotencyRepo as unknown as Repository<IdempotencyKey>,
+      { claimLegacyOrders: vi.fn() },
     );
   });
 
@@ -293,6 +295,23 @@ describe('Payment Gateway & Webhook Idempotency (Issue #77)', () => {
   // NHÁNH 3: ERROR / REJECTION FLOW (ERR-01 -> ERR-03)
   // ==========================================
   describe('Nhánh 3: Error / Rejection Flow', () => {
+    it('leaves checkout references for the internal callback flow before any legacy accounting or acknowledgement', async () => {
+      const ref = 'CKO' + 'a'.repeat(32);
+      await expect(webhookUseCase.handleVnPayWebhook({
+        vnp_TxnRef: ref, vnp_Amount: '1000000', vnp_BankCode: 'NCB',
+        vnp_OrderInfo: 'Checkout' + ref, vnp_ResponseCode: '00', vnp_TmnCode: 'FIXTURE1',
+        vnp_TransactionNo: '1', vnp_SecureHash: 'fixture',
+      })).rejects.toThrow('Checkout gateway reference is unavailable');
+      await expect(webhookUseCase.handleMoMoWebhook({
+        orderId: ref, requestId: ref, partnerCode: 'FIXTURE', amount: 10000, responseTime: Date.now(),
+        orderInfo: 'Checkout' + ref, orderType: 'momo_wallet', resultCode: 0, transId: 1, message: 'fixture',
+        signature: 'fixture',
+      })).rejects.toThrow('Checkout gateway reference is unavailable');
+      expect(mockIdempotencyRepo.findOne).not.toHaveBeenCalled();
+      expect(mockIdempotencyRepo.save).not.toHaveBeenCalled();
+      expect(mockTopupWalletUseCase.execute).not.toHaveBeenCalled();
+    });
+
     it('ERR-01: Ném BadRequestException nếu chữ ký bảo mật VNPay không hợp lệ (bị giả mạo)', async () => {
       vi.spyOn(gatewayService, 'verifyVnPaySignature').mockReturnValue(false);
 

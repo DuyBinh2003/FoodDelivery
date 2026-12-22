@@ -1,14 +1,16 @@
-import { Injectable, BadRequestException, ConflictException, Logger, Optional } from '@nestjs/common';
+import { Inject, Injectable, BadRequestException, ConflictException, Logger, Optional } from '@nestjs/common';
 import { VoucherRepository } from '@/modules/orders/repositories/voucher.repository.js';
 import { PromotionRedisRepository } from '@/modules/orders/repositories/promotion.redis.repository.js';
 import { UserVoucherStatus } from '@/modules/orders/enums/user-voucher-status.enum.js';
 import { VoucherCategory } from '@/modules/orders/enums/voucher-category.enum.js';
+import { CampaignSponsor } from '@/modules/orders/enums/campaign-sponsor.enum.js';
 import { Voucher } from '@/modules/orders/entities/voucher.entity.js';
 import { VoucherCalculatorService } from '@/modules/orders/services/voucher-calculator.service.js';
 
 export interface ReserveVouchersInput {
   orderId: string;
   userId: string;
+  restaurantId?: string;
   voucherIds: string[];
   subtotal: number;
   deliveryFee: number;
@@ -36,14 +38,15 @@ export class ReserveVouchersUseCase {
 
   constructor(
     private readonly voucherRepo: VoucherRepository,
-    private readonly promoRedisRepo: PromotionRedisRepository,
+    @Inject(PromotionRedisRepository)
+    private readonly promoRedisRepo: Pick<PromotionRedisRepository, 'reserveVouchers' | 'releaseReservation'>,
     @Optional() calculator?: VoucherCalculatorService,
   ) {
     this.calculator = calculator ?? new VoucherCalculatorService();
   }
 
   async execute(input: ReserveVouchersInput): Promise<ReserveVouchersOutput> {
-    const { orderId, userId, voucherIds } = input;
+    const { orderId, userId, voucherIds, restaurantId = null } = input;
 
     if (!voucherIds || voucherIds.length === 0) {
       throw new BadRequestException('Danh sách voucher đặt chỗ không được để trống');
@@ -90,49 +93,49 @@ export class ReserveVouchersUseCase {
     const stackedMap = new Map(stacked.selected_vouchers.map((sv) => [sv.voucher_id, sv.discount_amount]));
 
     // 4. Ghi nhận bản ghi t_voucher_reservation và cập nhật t_user_voucher sang RESERVED
-    const reservedDetails = [];
-    let totalDiscount = 0;
-
-    for (const v of vouchersToLock) {
-      const discount =
-        input.preCalculatedDiscounts?.[v.id] ??
-        stackedMap.get(v.id) ??
-        this.calculator.calculateSingleVoucherDiscount(v, Number(input.subtotal || 0), Number(input.deliveryFee || 0));
-
-      totalDiscount += discount;
-
-      const ownedUserVoucher =
-        typeof this.voucherRepo.findClaimableUserVoucher === 'function'
-          ? await this.voucherRepo.findClaimableUserVoucher(userId, v.id)
-          : null;
-
-      await this.voucherRepo.createReservation({
-        orderId,
-        voucherId: v.id,
-        userId,
-        userVoucherId: ownedUserVoucher?.id ?? null,
-        ticketToken,
-        discountAmount: discount,
-        reservedUntil,
+    let reservedDetails: ReserveVouchersOutput['reserved_vouchers'];
+    try {
+      reservedDetails = await this.voucherRepo.withVoucherCapacity(voucherIds, async (repository) => {
+        const details: ReserveVouchersOutput['reserved_vouchers'] = [];
+        const campaigns = new Map<string, { discount: number; merchant: number }>();
+        for (const selected of vouchersToLock) {
+          const v = await repository.findById(selected.id);
+          if (!v || v.campaign?.emergency_killed || !(await repository.hasVoucherCapacity(v.id, userId))) {
+            throw new ConflictException('Một trong các voucher đã hết lượt sử dụng hoặc không còn áp dụng được');
+          }
+          const discount = input.preCalculatedDiscounts?.[v.id] ?? stackedMap.get(v.id) ??
+            this.calculator.calculateSingleVoucherDiscount(v, Number(input.subtotal || 0), Number(input.deliveryFee || 0));
+          let merchantFunded = 0;
+          if (v.campaign) {
+            const previous = campaigns.get(v.campaign.id) ?? { discount: 0, merchant: 0 };
+            merchantFunded = v.campaign.sponsor_type === CampaignSponsor.CO_FUNDED
+              ? this.calculator.calculateFundingSplit(v, discount).merchant_funded : 0;
+            const total = { discount: previous.discount + discount, merchant: previous.merchant + merchantFunded };
+            if (!(await repository.hasCampaignCapacity(v.campaign.id, total.discount, total.merchant, restaurantId))) {
+              throw new ConflictException('Ngân sách chiến dịch không đủ để giữ mã đã chọn');
+            }
+            campaigns.set(v.campaign.id, total);
+          }
+          const owned = await repository.findClaimableUserVoucher(userId, v.id);
+          await repository.createReservation({
+            orderId, voucherId: v.id, userId, userVoucherId: owned?.id ?? null,
+            ticketToken, discountAmount: discount, reservedUntil,
+            campaignId: v.campaign?.id ?? null, restaurantId, merchantFunded,
+          });
+          if (owned) {
+            await repository.updateUserVoucherStatus(userId, v.id, UserVoucherStatus.RESERVED, owned.id);
+          }
+          details.push({ id: v.id, code: v.code, category: v.voucher_category, discount_amount: discount });
+        }
+        return details;
       });
-
-      if (ownedUserVoucher?.id) {
-        await this.voucherRepo.updateUserVoucherStatus(
-          userId,
-          v.id,
-          UserVoucherStatus.RESERVED,
-          ownedUserVoucher.id,
-        );
-      } else {
-        await this.voucherRepo.updateUserVoucherStatus(userId, v.id, UserVoucherStatus.RESERVED);
+    } catch (error: unknown) {
+      try {
+        await this.promoRedisRepo.releaseReservation(orderId, voucherIds, userId);
+      } catch (releaseError: unknown) {
+        this.logger.error(`Failed to release voucher Redis lock for order ${orderId}`, { cause: releaseError });
       }
-
-      reservedDetails.push({
-        id: v.id,
-        code: v.code,
-        category: v.voucher_category,
-        discount_amount: discount,
-      });
+      throw error;
     }
 
     this.logger.log(
@@ -144,7 +147,7 @@ export class ReserveVouchersUseCase {
       ticket_token: ticketToken,
       order_id: orderId,
       reserved_vouchers: reservedDetails,
-      total_discount_amount: totalDiscount,
+      total_discount_amount: reservedDetails.reduce((sum, voucher) => sum + voucher.discount_amount, 0),
       reserved_until: reservedUntil,
     };
   }

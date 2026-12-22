@@ -46,6 +46,33 @@ export const up = (pgm) => {
       FOREIGN KEY (customer_id, attempt_id)
         REFERENCES schema_order.t_checkout_attempt (customer_id, id) ON DELETE RESTRICT
     );
+
+    CREATE TABLE schema_order.t_checkout_session (
+      id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+      customer_id uuid NOT NULL,
+      restaurant_id uuid NOT NULL,
+      attempt_id uuid NOT NULL UNIQUE,
+      order_id uuid NOT NULL UNIQUE,
+      expires_at timestamptz NOT NULL,
+      phase varchar(20) NOT NULL CHECK (phase IN (
+        'HOLDING','CHARGING','PENDING','FAILED','CANCELLING','RELEASING','CANCELLED',
+        'REVIEW','COMMITTING','HANDOFF','NOTIFYING','SENT'
+      )),
+      payment_request_id uuid NOT NULL,
+      payment_action varchar(5) NOT NULL CHECK (payment_action IN ('START','RETRY')),
+      receipt jsonb,
+      vouchers jsonb NOT NULL DEFAULT '[]',
+      handoff jsonb,
+      reason text,
+      revision integer NOT NULL DEFAULT 0,
+      created_at timestamptz NOT NULL,
+      updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      is_deleted boolean NOT NULL DEFAULT false,
+      FOREIGN KEY (customer_id, attempt_id)
+        REFERENCES schema_order.t_checkout_attempt (customer_id, id) ON DELETE RESTRICT
+    );
+    CREATE INDEX ix_checkout_session_deadline ON schema_order.t_checkout_session (expires_at)
+      WHERE phase NOT IN ('CANCELLED','SENT') AND NOT is_deleted;
   `);
   
   pgm.createTable({ schema, name: 't_order' }, {
@@ -112,6 +139,7 @@ export const up = (pgm) => {
  */
 export const down = (pgm) => {
   const schema = 'schema_order';
+  pgm.dropTable({ schema, name: 't_checkout_session' });
   pgm.dropTable({ schema, name: 't_checkout_request' });
   pgm.dropTable({ schema, name: 't_checkout_attempt' });
   pgm.dropTable({ schema, name: 't_order_review' }, { ifExists: true });

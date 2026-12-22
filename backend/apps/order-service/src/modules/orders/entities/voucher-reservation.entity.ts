@@ -22,6 +22,15 @@ export class VoucherReservation {
   @Column({ type: 'uuid', nullable: true })
   user_voucher_id: string | null;
 
+  @Column({ type: 'uuid', nullable: true })
+  checkout_campaign_id: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  checkout_restaurant_id: string | null;
+
+  @Column({ type: 'numeric', precision: 15, scale: 2, default: 0 })
+  checkout_merchant_funded: number;
+
   @Column({ type: 'varchar', length: 100 })
   ticket_token: string;
 

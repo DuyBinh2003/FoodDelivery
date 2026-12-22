@@ -11,14 +11,21 @@ import { GetLoyaltyProfileUseCase } from '@/modules/loyalty/usecases/get-loyalty
 import { GetCheckoutLoyaltyUseCase } from '@/modules/loyalty/usecases/get-checkout-loyalty.usecase.js';
 import { LoyaltyController } from '@/modules/loyalty/loyalty.controller.js';
 import { LoyaltyInternalController } from '@/modules/loyalty/loyalty.internal.controller.js';
+import { CheckoutInternalGuard } from '@/common/checkout/checkout-internal.guard.js';
+import { CheckoutPointsInternalController } from '@/modules/loyalty/checkout-points.internal.controller.js';
+import { CheckoutPointsWriteRepository } from '@/modules/loyalty/repositories/checkout-points.write.repository.js';
+import { CheckoutPointsUseCase } from '@/modules/loyalty/usecases/checkout-points.usecase.js';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([LoyaltyWallet, LoyaltyTransaction]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
   ],
-  controllers: [LoyaltyController, LoyaltyInternalController],
+  controllers: [LoyaltyController, LoyaltyInternalController, CheckoutPointsInternalController],
   providers: [
+    CheckoutInternalGuard,
+    CheckoutPointsWriteRepository,
+    CheckoutPointsUseCase,
     LoyaltyRepository,
     BurnPointsUseCase,
     EarnPointsUseCase,

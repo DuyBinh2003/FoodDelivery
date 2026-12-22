@@ -4,7 +4,7 @@
 
 Order Service ở cổng **4004** xử lý giỏ, đơn, ưu đãi, đánh giá và việc gán tài xế. [Delivery](driver-service.md) tìm tài xế và lưu bằng chứng. [Payment](payment-service.md) xử lý dòng tiền.
 
-## 1. Từ giỏ tới thanh toán
+## 1. Từ giỏ tới thanh toán trên web hiện hành
 
 ```mermaid
 sequenceDiagram
@@ -151,6 +151,32 @@ flowchart TD
 
 [Kho lưu trữ](../../../backend/apps/order-service/src/modules/orders/repositories/checkout-attempt.repository.ts) dùng hai giao dịch ngắn khóa theo khách. Giao dịch đầu gắn mã yêu cầu vào lần đặt. Giao dịch sau chỉ ghi khi chưa có kết quả và trả kết quả thắng nếu nhiều yêu cầu cùng hoàn tất. Đọc nguồn giá ở giữa, ngoài khóa. Lỗi lưu trữ `CHECKOUT_STORAGE_UNAVAILABLE` cần tra cứu lại bằng mã cũ. Khi hai thiết bị gửi cùng nội dung giao, mỗi mã đều dẫn về lựa chọn đầu tiên, kể cả khi phương thức trả tiền khác nhau.
 
+### Phiên thanh toán và chuyển quán
+
+[CheckoutSessionUseCase](../../../backend/apps/order-service/src/modules/orders/usecases/checkout-session.usecase.ts) là điểm vào nội bộ. Web và `POST /orders` chưa gọi luồng này. `start(customerId, command)` chỉ mở phiên khi bước xác nhận trả `READY`. [Kho phiên](../../../backend/apps/order-service/src/modules/orders/repositories/checkout-session.repository.ts) lấy đúng lựa chọn, báo giá và mã đơn đã lưu. Một lần đặt chỉ có một phiên, kể cả khi hai thiết bị gửi mã yêu cầu khác nhau. Hạn tính từ lúc ghi `READY`, không tính từ lần gọi Payment.
+
+```mermaid
+flowchart TD
+  A[READY] --> B[Giữ voucher và điểm]
+  B -->|Thiếu lượt hoặc điểm| C[Nhả ưu đãi và đóng lần đặt]
+  B -->|Đủ| D[Payment]
+  D -->|Chưa rõ| E[Chờ và tra lại]
+  E -->|Hết hạn hoặc bằng chứng mâu thuẫn| F[REVIEW]
+  E -->|Có kết quả| D
+  D -->|Thất bại xác định| G[Chờ khách chọn]
+  G -->|Thử lại đúng hạn| D
+  G -->|Khách hủy hoặc hết hạn| H[Xác nhận hủy tại Payment]
+  H -->|Chưa thu và đã hủy| C
+  D -->|COD chờ thu hoặc trả trước đã thu đúng hạn| I[Chốt điểm và voucher]
+  I --> J[Ghi Redis rồi phát ORDER_CREATED]
+```
+
+- `resume(customerId, requestId)` tra theo chủ đơn, tiếp tục bước bị ngắt hoặc hỏi trạng thái một lần. `retry` và `cancel` nhận thêm UUID của giao dịch thất bại để một lần bấm cũ không tác động giao dịch mới. Mỗi lần thử hợp lệ có UUID thanh toán riêng. Lặp lại cùng thao tác dùng lại UUID đã lưu.
+- [Voucher](../../../backend/apps/order-service/src/modules/orders/services/checkout-vouchers.service.ts) giữ lượt và phân bổ tài trợ trong giao dịch Order. `CHECKOUT_HELD` dùng `reserved_until = infinity` để tác vụ dọn giữ chỗ cũ không tự nhả mã khi thanh toán chưa rõ. Thời hạn của phiên quyết định khi nào cần đối soát. Hai luồng giữ mã khóa cùng voucher và chiến dịch. Mức đồng tài trợ được tính riêng theo quán. Khoản giữ cũ thiếu mã quán được tính thận trọng vào phần có thể phải trả của quán đang xét. Xem [test tranh lượt và ngân sách](../../../backend/apps/order-service/src/modules/orders/tests/checkout-vouchers.e2e-spec.ts). [User](user-service.md) xử lý điểm khi số điểm đã xác nhận lớn hơn 0.
+- [Client nội bộ](../../../backend/apps/order-service/src/modules/orders/services/checkout-remote.service.ts) gọi [Payment](payment-service.md) và User ngoài giao dịch Order. Cấu hình `PAYMENT_SERVICE_URL`, `USER_SERVICE_URL` và cùng `CHECKOUT_INTERNAL_TOKEN` khác rỗng trên ba service. [Guard](../../../backend/libs/common/src/checkout/checkout-internal.guard.ts) kiểm tra header `x-checkout-token`. Không đưa token ra trình duyệt. Lỗi mạng hoặc biên nhận sai trả 503 khi còn hạn, không tự đổi ưu đãi hay phương thức.
+- Mỗi lần chuyển bước kiểm tra phiên bản dưới khóa dòng. Khi chốt mã thành công, Order lưu [nội dung chuyển quán](../../../backend/apps/order-service/src/modules/orders/services/checkout-session.ts) trong cùng giao dịch. `HANDOFF` dùng Redis `SET NX`, `NOTIFYING` chỉ gửi SQS, `SENT` đóng lần đặt. Khi mất phản hồi SQS, sự kiện có thể lặp. Consumer cần xử lý theo mã đơn. `CANCELLED` cũng đóng lần đặt. Kết quả xác nhận ban đầu vẫn tra cứu được.
+- `REVIEW` giữ nguyên bằng chứng và chặn tự chuyển đơn hoặc nhả ưu đãi. Phiên chưa có lịch tự quét, giao diện đối soát hay quy trình hoàn tiền. Đọc [quy tắc khi đến hạn](../../business/payment/README.md) và [test phục hồi](../../../backend/apps/order-service/src/modules/orders/tests/checkout-session.e2e-spec.ts).
+
 ### Lời gọi nội bộ
 
 [OrdersInternalController](../../../backend/apps/order-service/src/modules/orders/orders.internal.controller.ts) và các handler nội bộ ở [VouchersController](../../../backend/apps/order-service/src/modules/orders/vouchers.controller.ts) không khai báo guard cục bộ. Các đường dẫn trong bảng là URL ở service. Mã 200 là phản hồi thành công của các handler này.
@@ -184,10 +210,11 @@ flowchart TD
 | --- | --- |
 | `t_checkout_attempt` | `id` và `customer_id` kiểu UUID. `selection` và `result` kiểu JSONB. `confirmation` và `delivery_key` kiểu varchar(64). Duy nhất theo khách và nội dung giao khi `closed_at` còn null và chưa xóa. Mã đơn trong kết quả READY là duy nhất. |
 | `t_checkout_request` | UUID duy nhất theo cặp `customer_id, request_id`. `request_key` kiểu varchar(64) nhận diện nội dung. Khóa ngoại `customer_id, attempt_id` chỉ trỏ tới lần đặt của chính khách đó. |
+| `t_checkout_session` | Mỗi `attempt_id` và `order_id` là duy nhất. Lưu hạn, trạng thái, phiên bản, mã thanh toán, biên nhận, phân bổ voucher và nội dung chuyển quán. |
 
 Các bản ghi từ chối và yêu cầu xác nhận lại đóng ngay, vẫn tra cứu được. Tách dữ liệu này khỏi `t_order` để lần xác nhận chưa chuyển quán không làm mất ưu đãi đơn đầu tiên. Xem [kiểm thử phục hồi và tranh chấp](../testing/README.md).
 
-**Database dev đã chạy migration Order.** Lệnh `npm run migrate:order` bỏ qua migration đã ghi nhận. Kiểm tra hai bảng trên trong `schema_order`. Nếu cả hai đều thiếu, chạy riêng phần SQL bên trong khối `pgm.sql` đầu tiên của migration Order trong một giao dịch, từ `CREATE TABLE schema_order.t_checkout_attempt` đến hết định nghĩa `t_checkout_request`, gồm cả hai chỉ mục. Kiểm tra lại hai bảng trước khi commit. Nếu chỉ thiếu một bảng hoặc chỉ mục, đối chiếu schema trước khi sửa. Không cần reset dữ liệu. Database mới dùng luồng migration bình thường.
+**Database dev đã chạy migration.** Các migration khởi tạo đã ghi nhận sẽ không tự chạy lại. Dùng database dev mới để kiểm tra đủ cả ba schema. Với dữ liệu cần giữ, sao lưu và đối chiếu phần còn thiếu trước khi áp dụng trong giao dịch. Kiểm tra ba bảng trên cùng các chỉ mục, ba cột `checkout_campaign_id`, `checkout_restaurant_id` và `checkout_merchant_funded` trong [giữ voucher](../../../backend/migrations/order-service/1789500000000_enterprise-voucher-engine.js), [bảng giữ điểm](../../../backend/migrations/user-service/1788925716803_user-service-tables.js) và [bảng cùng chỉ mục thanh toán](../../../backend/migrations/payment-service/1789400000000_payment-service-tables.js). Không chạy lại nguyên file khởi tạo trên database đã có bảng.
 
 Cơ sở dữ liệu của Order Service hoàn toàn độc lập, lưu trữ tại schema PostgreSQL `schema_order`. Mọi liên kết ra thực thể ngoài (User, Restaurant, Driver, Menu Item) đều là **Logical References** bằng UUID.
 

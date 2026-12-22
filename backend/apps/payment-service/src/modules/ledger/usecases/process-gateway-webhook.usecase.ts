@@ -1,7 +1,9 @@
-import { Injectable, BadRequestException, Logger, Optional, Inject } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, Logger, Optional, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { isCheckoutGatewayReference, legacyPaymentUuid } from '@/modules/ledger/constants/payment-flow.js';
+import { CheckoutPaymentRepository } from '@/modules/ledger/repositories/checkout-payment.repository.js';
 import { PaymentGatewayService } from '@/modules/ledger/services/payment-gateway.service.js';
 import { TopupWalletUseCase } from '@/modules/ledger/usecases/topup-wallet.usecase.js';
 import { WalletReadRepository } from '@/modules/ledger/repositories/wallet.read.repository.js';
@@ -19,15 +21,11 @@ export class ProcessGatewayWebhookUseCase {
     private readonly walletReadRepo: WalletReadRepository,
     @InjectRepository(IdempotencyKey)
     private readonly idempotencyRepo: Repository<IdempotencyKey>,
+    @Inject(CheckoutPaymentRepository)
+    private readonly checkoutPayments: Pick<CheckoutPaymentRepository, 'claimLegacyOrders'>,
     @Optional() @Inject(ConfigService)
     private readonly configService?: ConfigService,
   ) {}
-
-  private extractOrderUuid(raw?: string): string | null {
-    if (!raw) return null;
-    const match = raw.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
-    return match ? match[0] : null;
-  }
 
   private async notifyOrderVoucherLifecycle(
     action: 'commit' | 'release',
@@ -50,6 +48,7 @@ export class ProcessGatewayWebhookUseCase {
       };
       if (!order.customer_id) return;
       if (!order.applied_vouchers?.length && !order.voucher_id) return;
+      await this.checkoutPayments.claimLegacyOrders([orderId]);
 
       const endpoint = action === 'commit' ? 'commit' : 'release';
       await fetch(`${orderUrl}/vouchers/internal/${endpoint}`, {
@@ -62,6 +61,7 @@ export class ProcessGatewayWebhookUseCase {
         }),
       });
     } catch (error: unknown) {
+      if (error instanceof ConflictException) throw error;
       this.logger.warn(
         `[GatewayWebhook] Failed to ${action} voucher reservation for order ${orderId}`,
         { cause: error },
@@ -70,6 +70,9 @@ export class ProcessGatewayWebhookUseCase {
   }
 
   async handleVnPayWebhook(params: VnPayWebhookDto): Promise<{ RspCode: string; Message: string }> {
+    if (isCheckoutGatewayReference(params.vnp_TxnRef)) {
+      throw new BadRequestException('Checkout gateway reference is unavailable on this callback');
+    }
     const rawParams = params as unknown as Record<string, string>;
     const isValidSignature = this.gatewayService.verifyVnPaySignature(rawParams);
 
@@ -96,7 +99,7 @@ export class ProcessGatewayWebhookUseCase {
 
     if (!isSuccess) {
       this.logger.warn(`[VNPayWebhook] Transaction ${txnRef} failed with code ${params.vnp_ResponseCode}`);
-      const failedOrderId = this.extractOrderUuid(params.vnp_OrderInfo);
+      const failedOrderId = legacyPaymentUuid(params.vnp_OrderInfo);
       if (failedOrderId) {
         await this.notifyOrderVoucherLifecycle('release', failedOrderId);
       }
@@ -124,7 +127,7 @@ export class ProcessGatewayWebhookUseCase {
           `[VNPayWebhook] Successfully credited ${amount} VND to wallet ${targetWallet.id} for txn ${txnRef}`,
         );
       } else {
-        const orderId = this.extractOrderUuid(params.vnp_OrderInfo);
+        const orderId = legacyPaymentUuid(params.vnp_OrderInfo);
         if (orderId) {
           await this.notifyOrderVoucherLifecycle('commit', orderId);
         }
@@ -143,6 +146,9 @@ export class ProcessGatewayWebhookUseCase {
   }
 
   async handleMoMoWebhook(payload: MoMoWebhookDto): Promise<{ resultCode: number; message: string }> {
+    if (isCheckoutGatewayReference(payload.orderId)) {
+      throw new BadRequestException('Checkout gateway reference is unavailable on this callback');
+    }
     const isValidSignature = this.gatewayService.verifyMoMoSignature(payload);
 
     if (!isValidSignature) {
@@ -164,7 +170,7 @@ export class ProcessGatewayWebhookUseCase {
 
     if (payload.resultCode !== 0) {
       this.logger.warn(`[MoMoWebhook] Payment failed for ${orderId} with code: ${payload.resultCode}`);
-      const failedOrderId = this.extractOrderUuid(payload.orderInfo) ?? this.extractOrderUuid(orderId);
+      const failedOrderId = legacyPaymentUuid(payload.orderInfo) ?? legacyPaymentUuid(orderId);
       if (failedOrderId) {
         await this.notifyOrderVoucherLifecycle('release', failedOrderId);
       }
@@ -203,7 +209,7 @@ export class ProcessGatewayWebhookUseCase {
           `[MoMoWebhook] Successfully credited ${payload.amount} VND to wallet ${targetWallet.id} for order ${orderId}`,
         );
       } else {
-        const resolvedOrderId = this.extractOrderUuid(payload.orderInfo) ?? this.extractOrderUuid(orderId);
+        const resolvedOrderId = legacyPaymentUuid(payload.orderInfo) ?? legacyPaymentUuid(orderId);
         if (resolvedOrderId) {
           await this.notifyOrderVoucherLifecycle('commit', resolvedOrderId);
         }

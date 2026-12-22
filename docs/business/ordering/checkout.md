@@ -13,7 +13,7 @@ Sau khi kiểm tra [giỏ hàng](cart.md), khách xem tiền món, [ưu đãi v�
 | [Mã đã chọn](../promotions/vouchers.md) không còn dùng được | Dừng đặt ngay cả khi có mã khác giảm cùng số tiền. |
 | Chưa kiểm tra được giá, phí giao hoặc ưu đãi | Giữ giỏ và lựa chọn, chỉ rõ khoản chưa xác minh, tạm khóa đặt đơn và cho thử lại. Khách có thể tự bỏ ưu đãi gặp lỗi để xem lại giá. |
 | Giá tăng, giảm hoặc lựa chọn thay đổi khi đặt | Chưa tạo đơn, chưa trừ điểm hay giữ mã. Chỉ rõ thay đổi và chờ khách bấm đặt lại. |
-| Khách xác nhận và mọi lựa chọn cùng số tiền vẫn hợp lệ | Chuyển sang [theo dõi đơn](order-lifecycle.md). Xem riêng [trạng thái thanh toán](../payment/README.md). |
+| Khách xác nhận và mọi lựa chọn cùng số tiền vẫn hợp lệ | Áp dụng [quy tắc chuyển đơn cho quán theo phương thức thanh toán](../payment/README.md), sau đó [theo dõi đơn](order-lifecycle.md). |
 
 **Mất kết nối sau khi bấm đặt.** Hiện “Đang kiểm tra đơn” và tự kiểm tra lần đặt vừa rồi trong tối đa 30 giây. Nếu tìm thấy đơn, mở đúng đơn đó và tiếp tục thanh toán khi cần. Nếu chưa rõ kết quả, hiện mã tra cứu, “Kiểm tra lại” và “Xem đơn của tôi”. Tải lại trang vẫn tra cùng lần đặt. Chỉ cho đặt mới khi đã rõ kết quả.
 
@@ -29,6 +29,8 @@ Một lần đặt chỉ có một kết quả. Khi đơn đang được tạo, 
 **Cách nghiệm thu.** Dùng [ví dụ điểm thưởng](../promotions/loyalty.md). Tăng phí giao 3.000đ đồng thời giảm tiền món 3.000đ, giữ nguyên các khoản khác. Dù tổng không đổi, khách vẫn cần xác nhận lại hai khoản đã thay đổi. Sau khi xác nhận, mở lại cùng giỏ trên thiết bị khác và kiểm tra chỉ có một đơn.
 
 ## Dành cho dev
+
+[Giữ ưu đãi và chuyển quán](../../../backend/apps/order-service/src/modules/orders/usecases/checkout-session.usecase.ts) · [Test khôi phục phiên](../../../backend/apps/order-service/src/modules/orders/tests/checkout-session.e2e-spec.ts)
 
 [Xác nhận và tra cứu](../../../backend/apps/order-service/src/modules/orders/usecases/confirm-checkout.usecase.ts) · [Test xác nhận](../../../backend/apps/order-service/src/modules/orders/tests/confirm-checkout.spec.ts) · [Test nhiều thiết bị](../../../backend/apps/order-service/src/modules/orders/tests/checkout-attempt.e2e-spec.ts)
 

@@ -119,6 +119,12 @@ export const up = (pgm) => {
       currency: { type: 'varchar(10)', notNull: true, default: 'VND' },
       payment_method: { type: 'varchar(30)', notNull: true },
       gateway_transaction_id: { type: 'varchar(100)' },
+      checkout_request_id: { type: 'uuid', unique: true },
+      checkout_restaurant_id: { type: 'uuid' },
+      checkout_attempt: { type: 'integer' },
+      gateway_reference: { type: 'varchar(100)', unique: true },
+      payment_url: { type: 'text' },
+      paid_at: { type: 'timestamptz' },
       status: { type: 'varchar(30)', notNull: true, default: 'REQUIRES_PAYMENT_METHOD' },
       idempotency_key: { type: 'varchar(128)', notNull: true, unique: true },
       error_code: { type: 'varchar(50)' },
@@ -134,6 +140,30 @@ export const up = (pgm) => {
 
   pgm.createIndex({ schema, name: 't_payment_intent' }, ['order_id'], { ifNotExists: true });
   pgm.createIndex({ schema, name: 't_payment_intent' }, ['status'], { ifNotExists: true });
+
+  pgm.createIndex({ schema, name: 't_payment_intent' }, ['order_id', 'checkout_attempt'], {
+    name: 'uq_checkout_payment_attempt',
+    unique: true,
+    where: 'checkout_attempt IS NOT NULL',
+  });
+  pgm.createIndex({ schema, name: 't_payment_intent' }, ['payment_method', 'gateway_transaction_id'], {
+    name: 'uq_checkout_provider_transaction',
+    unique: true,
+    where: 'checkout_attempt IS NOT NULL AND gateway_transaction_id IS NOT NULL',
+  });
+
+  pgm.createTable(
+    { schema, name: 't_payment_order_flow' },
+    {
+      id: { type: 'uuid', primaryKey: true, default: pgm.func('uuid_generate_v4()') },
+      order_id: { type: 'uuid', notNull: true, unique: true },
+      flow: { type: 'varchar(10)', notNull: true, check: "flow IN ('LEGACY', 'CHECKOUT')" },
+      created_at: { type: 'timestamptz', notNull: true, default: pgm.func('current_timestamp') },
+      updated_at: { type: 'timestamptz', notNull: true, default: pgm.func('current_timestamp') },
+      is_deleted: { type: 'boolean', notNull: true, default: false },
+    },
+    { ifNotExists: true },
+  );
 
   // 6. t_idempotency_key
   pgm.createTable(
@@ -186,6 +216,7 @@ export const down = (pgm) => {
   const schema = 'schema_payment';
   pgm.dropTable({ schema, name: 't_outbox' }, { ifExists: true });
   pgm.dropTable({ schema, name: 't_idempotency_key' }, { ifExists: true });
+  pgm.dropTable({ schema, name: 't_payment_order_flow' }, { ifExists: true });
   pgm.dropTable({ schema, name: 't_payment_intent' }, { ifExists: true });
   pgm.dropTable({ schema, name: 't_ledger_entry' }, { ifExists: true });
   pgm.dropTable({ schema, name: 't_ledger_transaction' }, { ifExists: true });

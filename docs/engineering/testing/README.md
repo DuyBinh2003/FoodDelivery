@@ -30,6 +30,8 @@ Từ `backend/`, đặt biến `CHECKOUT_TEST_DATABASE_URL` trỏ tới một Po
 
 [Bộ test](../../../backend/apps/order-service/src/modules/orders/tests/checkout-attempt.e2e-spec.ts) tạo database tên ngẫu nhiên, chạy migration Order, rồi dọn database đã tạo. Kiểm tra nhiều lần gửi đồng thời chỉ có một kết quả, yêu cầu khác chủ không đọc được dữ liệu, thay đổi giá cần xác nhận lại và lỗi ghi phải hoàn tác. Không dùng `DATABASE_URL` của ứng dụng làm cấu hình mặc định.
 
+[Tiện ích PostgreSQL](../../../backend/libs/common/src/checkout/tests/checkout-test-database.ts) cô lập từng bộ test theo database. Các bộ Order, User và Payment dùng schema thật của từng service. Ở ranh giới mạng, test Order thay thế User, Payment, Redis và SQS. Test Payment dùng cổng cô lập với dữ liệu ký trong test. Các kết quả này chỉ xác minh xử lý nội bộ. Nghiệm thu sandbox cần cấu hình cổng và bằng chứng từ cổng, không sử dụng nút mô phỏng trên web.
+
 ## Kiểm tra frontend
 
 - `npm run typecheck` tạo kiểu cho route bằng Next.js trước khi chạy TypeScript. Frontend tự cài Vitest từ lockfile của mình.
@@ -53,6 +55,9 @@ Các liên kết chỉ ra phạm vi của từng bộ test. Ví dụ, test xoay 
 
 | Chủ đề | Backend | Frontend |
 | --- | --- | --- |
+| [Giữ ưu đãi và chuyển quán](../../business/ordering/checkout.md) | [checkout-session](../../../backend/apps/order-service/src/modules/orders/tests/checkout-session.spec.ts) · [checkout-session E2E](../../../backend/apps/order-service/src/modules/orders/tests/checkout-session.e2e-spec.ts) · [checkout-remote](../../../backend/apps/order-service/src/modules/orders/tests/checkout-remote.spec.ts) · [checkout-vouchers](../../../backend/apps/order-service/src/modules/orders/tests/checkout-vouchers.spec.ts) · [checkout-vouchers E2E](../../../backend/apps/order-service/src/modules/orders/tests/checkout-vouchers.e2e-spec.ts) | — |
+| [Điểm trong lúc thanh toán](../../business/promotions/loyalty.md) | [checkout-points](../../../backend/apps/user-service/src/modules/loyalty/tests/checkout-points.spec.ts) · [checkout-points E2E](../../../backend/apps/user-service/src/modules/loyalty/tests/checkout-points.e2e-spec.ts) | — |
+| [Xác minh thu tiền](../../business/payment/README.md) | [checkout-payment](../../../backend/apps/payment-service/src/modules/ledger/tests/checkout-payment.spec.ts) · [checkout-payment E2E](../../../backend/apps/payment-service/src/modules/ledger/tests/checkout-payment.e2e-spec.ts) | — |
 | [Xác nhận và tra cứu lần đặt](../../business/ordering/checkout.md) | [checkout-confirmation](../../../backend/apps/order-service/src/modules/orders/tests/checkout-confirmation.spec.ts) · [confirm-checkout](../../../backend/apps/order-service/src/modules/orders/tests/confirm-checkout.spec.ts) · [checkout-attempt E2E](../../../backend/apps/order-service/src/modules/orders/tests/checkout-attempt.e2e-spec.ts) | — |
 | [Tài khoản và phiên](../../business/account/partners.md) | [auth-refresh-token-rotation](../../../backend/apps/user-service/src/modules/auth/tests/auth-refresh-token-rotation.spec.ts) | — |
 | [Thông tin nhận hàng](../../business/account/README.md) | [user-address](../../../backend/apps/user-service/src/modules/users/tests/user-address.spec.ts) · [user-avatar-upload](../../../backend/apps/user-service/src/modules/users/tests/user-avatar-upload.spec.ts) | — |

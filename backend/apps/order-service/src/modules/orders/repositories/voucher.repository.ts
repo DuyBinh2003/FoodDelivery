@@ -36,6 +36,66 @@ export class VoucherRepository {
     private readonly merchantBudgetRepo: Repository<MerchantCampaignBudget>,
   ) {}
 
+  async withVoucherCapacity<T>(
+    voucherIds: string[], operation: (repository: VoucherRepository) => Promise<T>,
+  ): Promise<T> {
+    return this.voucherRepo.manager.transaction(async (tx) => {
+      const vouchers: Array<{ campaign_id: string | null }> = await tx.query(
+        'SELECT campaign_id FROM schema_order.m_voucher WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+        [voucherIds],
+      );
+      const campaignIds = vouchers.flatMap(({ campaign_id }) => campaign_id ? [campaign_id] : []);
+      if (campaignIds.length > 0) {
+        await tx.query('SELECT id FROM schema_order.m_campaign WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE', [campaignIds]);
+      }
+      return operation(new VoucherRepository(
+        tx.getRepository(Voucher), tx.getRepository(VoucherUsage), tx.getRepository(Campaign),
+        tx.getRepository(VoucherRule), tx.getRepository(UserVoucher), tx.getRepository(VoucherReservation),
+        tx.getRepository(MerchantCampaignBudget),
+      ));
+    });
+  }
+
+  async hasVoucherCapacity(voucherId: string, customerId: string): Promise<boolean> {
+    const [capacity]: Array<{ available: boolean }> = await this.voucherRepo.query(
+      `SELECT v.is_active AND NOT v.is_deleted
+         AND v.used_quantity + (SELECT COUNT(*) FROM schema_order.t_voucher_reservation r
+           WHERE r.voucher_id = v.id AND r.status = 'CHECKOUT_HELD') < v.total_quantity
+         AND (SELECT COUNT(*) FROM schema_order.t_voucher_usage u
+           WHERE u.voucher_id = v.id AND u.customer_id = $2 AND u.status = 'APPLIED')
+           + (SELECT COUNT(*) FROM schema_order.t_voucher_reservation r
+           WHERE r.voucher_id = v.id AND r.user_id = $2 AND r.status = 'CHECKOUT_HELD') < v.max_usage_per_user
+         AS available
+       FROM schema_order.m_voucher v WHERE v.id = $1`,
+      [voucherId, customerId],
+    );
+    return capacity?.available === true;
+  }
+
+  async hasCampaignCapacity(
+    campaignId: string, discount: number, merchantFunded: number, restaurantId: string | null,
+  ): Promise<boolean> {
+    const [capacity]: Array<{ available: boolean }> = await this.campaignRepo.query(
+      `SELECT c.current_spent_amount + $2::numeric + COALESCE(
+         (SELECT SUM(r.discount_amount) FROM schema_order.t_voucher_reservation r
+          WHERE r.checkout_campaign_id = c.id AND r.status = 'CHECKOUT_HELD'), 0
+       ) <= c.total_budget_amount AND ($3::numeric = 0 OR NOT EXISTS (
+         SELECT 1 FROM schema_order.m_merchant_campaign_budget b
+         CROSS JOIN LATERAL (
+           SELECT COALESCE(SUM(r.checkout_merchant_funded), 0) AS amount
+           FROM schema_order.t_voucher_reservation r
+           WHERE r.checkout_campaign_id = c.id AND r.status = 'CHECKOUT_HELD'
+             AND r.checkout_restaurant_id = b.restaurant_id
+         ) held
+         WHERE b.campaign_id = c.id
+           AND (b.restaurant_id = $4::uuid OR ($4::uuid IS NULL AND held.amount > 0))
+           AND b.current_spent_amount + held.amount + $3::numeric > b.merchant_budget_cap
+       )) AS available FROM schema_order.m_campaign c WHERE c.id = $1`,
+      [campaignId, discount, merchantFunded, restaurantId],
+    );
+    return capacity?.available === true;
+  }
+
   async findByCode(code: string): Promise<Voucher | null> {
     return this.voucherRepo.findOne({
       where: {
@@ -352,12 +412,9 @@ export class VoucherRepository {
     status: UserVoucherStatus,
     userVoucherId?: string,
   ): Promise<void> {
-    if (userVoucherId) {
-      await this.userVoucherRepo.update(userVoucherId, {
-        status,
-        used_at: status === UserVoucherStatus.USED ? new Date() : null,
-      });
-      return;
+    if (!this.userVoucherRepo.manager.queryRunner?.isTransactionActive) {
+      return this.withVoucherCapacity([voucherId], (repository) =>
+        repository.updateUserVoucherStatus(userId, voucherId, status, userVoucherId));
     }
 
     const targetStatus =
@@ -369,8 +426,12 @@ export class VoucherRepository {
 
     const qb = this.userVoucherRepo
       .createQueryBuilder('uv')
-      .where('uv.user_id = :userId AND uv.voucher_id = :voucherId', { userId, voucherId });
-    if (targetStatus) {
+      .where('uv.user_id = :userId AND uv.voucher_id = :voucherId', { userId, voucherId })
+      .andWhere(`NOT EXISTS (SELECT 1 FROM schema_order.t_voucher_reservation r
+        WHERE r.user_voucher_id = uv.id AND r.status = 'CHECKOUT_HELD')`);
+    if (userVoucherId) {
+      qb.andWhere('uv.id = :userVoucherId', { userVoucherId });
+    } else if (targetStatus) {
       qb.andWhere('uv.status = :targetStatus', { targetStatus });
     }
     const candidate = await qb.orderBy('uv.claimed_at', 'ASC').getOne();
@@ -398,8 +459,9 @@ export class VoucherRepository {
       .createQueryBuilder('r')
       .where('r.voucher_id = :voucherId', { voucherId })
       .andWhere('r.user_id = :userId', { userId })
-      .andWhere('r.status = :status', { status: ReservationStatus.LOCKED })
-      .andWhere('r.reserved_until > CURRENT_TIMESTAMP')
+      .andWhere("(r.status = 'CHECKOUT_HELD' OR (r.status = :status AND r.reserved_until > CURRENT_TIMESTAMP))", {
+        status: ReservationStatus.LOCKED,
+      })
       .getCount();
   }
 
@@ -412,6 +474,9 @@ export class VoucherRepository {
     ticketToken: string;
     discountAmount: number;
     reservedUntil: Date;
+    campaignId: string | null;
+    restaurantId: string | null;
+    merchantFunded: number;
   }): Promise<VoucherReservation> {
     const reservation = this.reservationRepo.create({
       order_id: params.orderId,
@@ -421,6 +486,9 @@ export class VoucherRepository {
       ticket_token: params.ticketToken,
       discount_amount: params.discountAmount,
       reserved_until: params.reservedUntil,
+      checkout_campaign_id: params.campaignId,
+      checkout_restaurant_id: params.restaurantId,
+      checkout_merchant_funded: params.merchantFunded,
       status: ReservationStatus.LOCKED,
     });
     return this.reservationRepo.save(reservation);

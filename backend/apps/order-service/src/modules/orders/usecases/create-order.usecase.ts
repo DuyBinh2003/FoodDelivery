@@ -206,6 +206,7 @@ export class CreateOrderUseCase {
         await this.reserveVouchersUseCase.execute({
           orderId,
           userId: command.customer_id,
+          restaurantId: command.restaurant_id,
           voucherIds: appliedVouchers.map((av) => av.voucher_id),
           subtotal,
           deliveryFee,
