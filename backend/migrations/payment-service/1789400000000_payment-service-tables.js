@@ -205,6 +205,30 @@ export const up = (pgm) => {
   );
 
   pgm.createIndex({ schema, name: 't_outbox' }, ['status', 'created_at'], { ifNotExists: true });
+  pgm.sql(`
+    CREATE TABLE schema_payment.t_checkout_charge (
+      id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+      intent_id uuid NOT NULL REFERENCES schema_payment.t_payment_intent(id) ON DELETE RESTRICT,
+      method varchar(10) NOT NULL,
+      transaction_id varchar(100) NOT NULL,
+      amount numeric(18,0) NOT NULL CHECK (amount >= 0),
+      paid_at timestamptz NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      is_deleted boolean NOT NULL DEFAULT false,
+      UNIQUE(method, transaction_id)
+    );
+    CREATE TABLE schema_payment.t_checkout_query (
+      id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+      intent_id uuid NOT NULL UNIQUE REFERENCES schema_payment.t_payment_intent(id) ON DELETE RESTRICT,
+      method varchar(10) NOT NULL,
+      result jsonb NOT NULL,
+      next_at timestamptz NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      is_deleted boolean NOT NULL DEFAULT false
+    );
+  `);
 };
 
 /**
@@ -214,6 +238,8 @@ export const up = (pgm) => {
  */
 export const down = (pgm) => {
   const schema = 'schema_payment';
+  pgm.dropTable({ schema, name: 't_checkout_query' }, { ifExists: true });
+  pgm.dropTable({ schema, name: 't_checkout_charge' }, { ifExists: true });
   pgm.dropTable({ schema, name: 't_outbox' }, { ifExists: true });
   pgm.dropTable({ schema, name: 't_idempotency_key' }, { ifExists: true });
   pgm.dropTable({ schema, name: 't_payment_order_flow' }, { ifExists: true });

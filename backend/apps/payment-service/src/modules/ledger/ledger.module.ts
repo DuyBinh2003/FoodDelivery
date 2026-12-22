@@ -1,3 +1,6 @@
+import { CheckoutNotificationController } from '@/modules/ledger/checkout-notification.controller.js';
+import { CheckoutReconciliationController, CheckoutReconciliationUseCase } from '@/modules/ledger/checkout-reconciliation.controller.js';
+import { CheckoutProviderQueryService } from '@/modules/ledger/services/checkout-provider-query.service.js';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { WalletAccount } from '@/modules/ledger/entities/wallet-account.entity.js';
@@ -53,6 +56,8 @@ import { CheckoutPaymentInternalController } from '@/modules/ledger/checkout-pay
     ]),
   ],
   controllers: [
+    CheckoutNotificationController,
+    CheckoutReconciliationController,
     WalletController,
     LedgerController,
     PaymentController,
@@ -61,6 +66,8 @@ import { CheckoutPaymentInternalController } from '@/modules/ledger/checkout-pay
     CheckoutPaymentInternalController,
   ],
   providers: [
+    CheckoutReconciliationUseCase,
+    CheckoutProviderQueryService,
     CheckoutInternalGuard,
     CheckoutPaymentRepository,
     CheckoutPaymentUseCase,

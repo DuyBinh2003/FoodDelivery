@@ -363,7 +363,22 @@ describe('PostgreSQL checkout payment', () => {
       await expect(legacyPayment.execute(old)).resolves.toMatchObject({ alreadyProcessed: true });
     });
 
-    it('rejects wrong amount, wrong gateway, cross-order charge reuse, method changes, deadline changes and other customers', async () => {
+    it('keeps distinct charges for one attempt and replays each without creating evidence twice', async () => {
+      const request = command('VNPAY');
+      const first = await payment.execute(request);
+      await payment.handleVnPayNotification(vnPayPayload(first.transaction_ref, '60001'));
+      await expect(payment.handleVnPayNotification(vnPayPayload(first.transaction_ref, '60002')))
+        .resolves.toMatchObject({ status: 'REVIEW' });
+      await payment.handleVnPayNotification(vnPayPayload(first.transaction_ref, '60002'));
+      const charges = await db.query(`SELECT c.transaction_id,c.amount FROM schema_payment.t_checkout_charge c
+        JOIN schema_payment.t_payment_intent p ON p.id=c.intent_id WHERE p.order_id=$1 ORDER BY c.transaction_id`,
+      [request.order_id]);
+      expect(charges).toEqual([
+        { transaction_id: '60001', amount: '10000' }, { transaction_id: '60002', amount: '10000' },
+      ]);
+    });
+
+    it('rejects wrong gateway, cross-order charge reuse, method changes, deadline changes and other customers', async () => {
       const request = command('VNPAY');
       const first = await payment.execute(request);
       const second = await payment.execute(command('VNPAY'));
@@ -371,12 +386,12 @@ describe('PostgreSQL checkout payment', () => {
       await expect(payment.execute({ ...request, payment_method: 'WALLET' })).rejects.toThrow('terms do not match');
       await expect(payment.execute({ ...request, expires_at: new Date(Date.now() + 500000).toISOString() }))
         .rejects.toThrow('terms do not match');
-      await expect(payment.handleVnPayNotification(vnPayPayload(first.transaction_ref, '56789', '00', '00', '2000000')))
-        .rejects.toThrow('does not match');
+      await expect(payment.handleVnPayNotification(vnPayPayload(first.transaction_ref, '56780', '00', '00', '2000000')))
+        .resolves.toMatchObject({ status: 'REVIEW' });
       await expect(payment.handleMoMoNotification(momoNotice(first.transaction_ref, 56789)))
         .rejects.toThrow('does not match');
       await expect(payment.handleVnPayNotification(vnPayPayload(first.transaction_ref, '56789')))
-        .resolves.toMatchObject({ status: 'PAID' });
+        .resolves.toMatchObject({ status: 'REVIEW' });
       await expect(payment.handleVnPayNotification(vnPayPayload(second.transaction_ref, '56789')))
         .rejects.toThrow('different checkout');
     });

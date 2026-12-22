@@ -39,6 +39,12 @@ export class CheckoutPointsUseCase {
         });
       }
 
+      if(action==='RESTORE' && hold.status==='COMMITTED') {
+        if(!hold.wallet_id)throw new Error('Missing committed points wallet');
+        await this.repository.restoreCommitted(tx,hold.wallet_id,hold);
+        await this.repository.updateStatus(tx,orderId,'RELEASED');
+        return {...identity,status:'RELEASED'};
+      }
       if (hold.status !== 'HELD' || action === 'HOLD') return { ...identity, status: hold.status };
       if (!hold.wallet_id) throw new Error('Checkout points hold is missing its wallet');
 

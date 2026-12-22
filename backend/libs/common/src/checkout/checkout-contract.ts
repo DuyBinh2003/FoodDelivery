@@ -22,7 +22,7 @@ export interface CheckoutPaymentReceipt {
 }
 
 export interface CheckoutPointsCommand {
-  action: 'HOLD' | 'COMMIT' | 'RELEASE';
+  action: 'HOLD' | 'COMMIT' | 'RELEASE' | 'RESTORE';
   customer_id: string;
   order_id: string;
   points: number;

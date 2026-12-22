@@ -73,6 +73,22 @@ export const up = (pgm) => {
     );
     CREATE INDEX ix_checkout_session_deadline ON schema_order.t_checkout_session (expires_at)
       WHERE phase NOT IN ('CANCELLED','SENT') AND NOT is_deleted;
+    CREATE TABLE schema_order.t_checkout_reconciliation (
+      id uuid PRIMARY KEY DEFAULT uuid_generate_v4(), order_id uuid NOT NULL UNIQUE REFERENCES schema_order.t_checkout_session(order_id),
+      revision integer NOT NULL DEFAULT 0, state text NOT NULL DEFAULT 'OPEN', owner_id uuid,
+      first_contact_at timestamptz, customer_response_at timestamptz, response text,
+      evidence jsonb NOT NULL DEFAULT '[]', automatic_evidence jsonb NOT NULL DEFAULT '[]', accepted_transaction_id text, accepted_provider text,
+      audit jsonb NOT NULL DEFAULT '[]', next_check_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      is_deleted boolean NOT NULL DEFAULT false
+    );
+    CREATE TABLE schema_order.t_checkout_refund (
+      id uuid PRIMARY KEY DEFAULT uuid_generate_v4(), order_id uuid NOT NULL REFERENCES schema_order.t_checkout_session(order_id),
+      provider text NOT NULL, transaction_id text NOT NULL, amount bigint NOT NULL CHECK(amount>0),
+      state text NOT NULL DEFAULT 'REQUIRED', refund_ref text, audit jsonb NOT NULL DEFAULT '[]',
+      created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      is_deleted boolean NOT NULL DEFAULT false, UNIQUE(provider,transaction_id)
+    );
   `);
   
   pgm.createTable({ schema, name: 't_order' }, {
@@ -139,6 +155,8 @@ export const up = (pgm) => {
  */
 export const down = (pgm) => {
   const schema = 'schema_order';
+  pgm.dropTable({ schema, name: 't_checkout_refund' });
+  pgm.dropTable({ schema, name: 't_checkout_reconciliation' });
   pgm.dropTable({ schema, name: 't_checkout_session' });
   pgm.dropTable({ schema, name: 't_checkout_request' });
   pgm.dropTable({ schema, name: 't_checkout_attempt' });

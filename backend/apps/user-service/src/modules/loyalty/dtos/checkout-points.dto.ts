@@ -2,7 +2,7 @@ import { IsIn, IsInt, IsUUID, Max, Min } from 'class-validator';
 import type { CheckoutPointsCommand } from '@/common/checkout/checkout-contract.js';
 
 export class CheckoutPointsDto implements CheckoutPointsCommand {
-  @IsIn(['HOLD', 'COMMIT', 'RELEASE'])
+  @IsIn(['HOLD', 'COMMIT', 'RELEASE', 'RESTORE'])
   action: CheckoutPointsCommand['action'];
 
   @IsUUID()

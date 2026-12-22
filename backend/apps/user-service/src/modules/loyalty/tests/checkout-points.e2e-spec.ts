@@ -174,6 +174,20 @@ describe('PostgreSQL checkout points', () => {
   });
 
   describe('Error & Rejection Flows', () => {
+    it('restores committed points once across concurrent retries and preserves both history records', async () => {
+      const request = await setup(150);
+      await useCase.execute(request);
+      await useCase.execute({ ...request, action: 'COMMIT' });
+      expect(await balance(request.customer_id)).toBe(50);
+      const restored = await Promise.all(Array.from({ length: 8 }, () => useCase.execute({ ...request, action: 'RESTORE' })));
+      expect(restored.every(receipt => receipt.status === 'RELEASED')).toBe(true);
+      expect(await balance(request.customer_id)).toBe(150);
+      const transactions = await database().query<Array<{ points: number }>>(
+        'SELECT points FROM schema_user.t_loyalty_transaction WHERE reference_id=$1 ORDER BY points', [request.order_id]);
+      expect(transactions.map(row => row.points)).toEqual([-100, 100]);
+      expect(await useCase.execute({ ...request, action: 'COMMIT' })).toMatchObject({ status: 'RELEASED' });
+    });
+
     it('rejects changed points and customer, and preserves the original hold', async () => {
       const request = await setup(150);
       await expect(useCase.execute({ ...request, action: 'COMMIT' })).rejects.toMatchObject({ status: 409 });

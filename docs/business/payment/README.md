@@ -28,6 +28,30 @@ Giá, mã và điểm được giữ **15 phút từ lúc tạo đơn**. Nếu �
 
 Dùng thời điểm trả tiền do cổng xác nhận để xét đúng hạn. Khi hủy, trả điểm và nhả mã đúng một lần. Với khoản đã thu, vận hành ghi nhận khoản cần hoàn về nguồn thanh toán ban đầu. Chỉ báo khách đã hoàn sau khi xác minh và ghi mã giao dịch hoàn. Lưu người xử lý, thời gian và phản hồi của khách khi đối soát.
 
+## Khi một đơn có nhiều lần thanh toán
+
+Vận hành đối chiếu từng lần thử trên cổng chính thức. Bằng chứng thu tiền gồm mã tham chiếu của lần thử, mã giao dịch thu, số tiền và giờ trả theo cổng. Ảnh chụp do khách gửi giúp tìm giao dịch. Nếu cổng chưa tìm thấy giao dịch, lần thử vẫn chờ đối soát.
+
+| Bằng chứng đã xác minh | Xử lý |
+| --- | --- |
+| Một lần thu đúng số tiền và đúng hạn, lần khác chưa rõ | Có thể chuyển quán và chốt ưu đãi một lần theo điều kiện thời gian và khả năng phục vụ. Tiếp tục tra lần còn lại. |
+| Đơn đã chuyển quán, phát hiện khoản thu thêm | Giữ đơn và ưu đãi. Hoàn toàn bộ khoản thu thêm về nguồn ban đầu. Mỗi mã giao dịch thu thừa chỉ có một yêu cầu hoàn. |
+| Đơn hết hạn, mọi lần thử đã kết thúc, không có khoản thu đúng số tiền | Hủy đơn, trả điểm và nhả mã. Hoàn toàn bộ từng khoản thu sai. Nếu còn một lần chưa rõ, giữ đơn chờ. |
+
+Hệ thống tra lúc hết hạn ở phút 15 và mỗi phút đến hết phút 20. Sau đó tra mỗi 5 phút đến hết giờ đầu tính từ khi tạo đơn, rồi mỗi 30 phút khi ca còn mở. Admin có thể yêu cầu kiểm tra ngay. Các yêu cầu đồng thời dùng chung lượt tra. Nếu cổng yêu cầu đợi lâu hơn, áp dụng thời gian đợi của cổng. Chỉ tự chuyển quán khi đã kiểm tra đủ điều kiện chậm nhất ở phút 20.
+
+### Bàn giao và liên hệ khách
+
+Mỗi ca có một Admin phụ trách. Khi bàn giao, lưu người tiếp nhận, thời gian và lý do. Hạn chờ khách là 10 phút từ lần liên hệ thực tế đầu tiên được ghi nhận, kể cả cuộc gọi không bắt máy. Ghi giờ, kênh và kết quả liên hệ. Nhận ca, bàn giao hoặc nhắn thêm đều giữ nguyên hạn.
+
+Ghi riêng giờ khách phản hồi và giờ Admin nhập. Nếu phản hồi đúng hạn và đơn còn mở, kiểm tra lại quán và món trước khi chuyển. Nếu đơn đã hủy, giữ kết quả hủy, tiếp tục hoàn tiền và báo khách. Khi bằng chứng thay đổi trong lúc Admin thao tác, chặn quyết định cũ, chỉ rõ thay đổi và giữ nội dung đang soạn.
+
+### Hoàn tiền và đính chính
+
+Trước khi thao tác trên cổng, ghi nhận đã bắt đầu xử lý yêu cầu hoàn. Khi mất kết nối, Admin tiếp quản phải tra cứu giao dịch gốc và tham chiếu hoàn trên cổng. Đã hoàn thì lưu mã giao dịch hoàn và báo khách. Chưa rõ thì tiếp tục chờ. Chỉ thử lại trên cùng yêu cầu khi cổng xác nhận lần trước đã kết thúc mà chưa chuyển tiền.
+
+Admin phụ trách được đính chính bằng chứng. Lưu bản gốc, lý do, người sửa và giờ sửa. Nếu không còn bằng chứng hợp lệ, đưa ca về chờ đối soát. Nếu đã giao cho quán hoặc đã hoàn tiền, ghi nhận sự cố để vận hành xử lý hậu quả.
+
 ## Thu tiền mặt khi giao hàng (COD)
 
 1. Tài xế đối chiếu tổng phải trả trên đơn với người nhận khi bàn giao.

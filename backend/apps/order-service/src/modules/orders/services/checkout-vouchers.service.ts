@@ -188,6 +188,22 @@ export class CheckoutVouchersService {
     for (const reservation of reservations) {
       if (reservation.status === CHECKOUT_HELD) {
         await this.finishReservation(tx, input.customerId, reservation, ReservationStatus.RELEASED);
+      } else if(reservation.status===ReservationStatus.COMMITTED) {
+        const usages: Array<{id:string;discount_amount:string;merchant_funded_amount:string}>=await tx.query(
+          "SELECT id,discount_amount,merchant_funded_amount FROM schema_order.t_voucher_usage WHERE order_id=$1 AND voucher_id=$2 AND status='APPLIED' FOR UPDATE",
+          [input.orderId,reservation.voucher_id]);
+        for(const usage of usages){
+          await tx.decrement(Voucher,{id:reservation.voucher_id},'used_quantity',1);
+          if(reservation.checkout_campaign_id){
+            await tx.decrement(Campaign,{id:reservation.checkout_campaign_id},'current_spent_amount',Number(usage.discount_amount));
+            if(Number(reservation.checkout_merchant_funded)>0)await tx.decrement(MerchantCampaignBudget,
+              {campaign_id:reservation.checkout_campaign_id,restaurant_id:input.restaurantId},'current_spent_amount',Number(reservation.checkout_merchant_funded));
+          }
+          await tx.query("UPDATE schema_order.t_voucher_usage SET status='REVERTED',reverted_at=clock_timestamp() WHERE id=$1",[usage.id]);
+        }
+        if(reservation.user_voucher_id)await tx.update(UserVoucher,{id:reservation.user_voucher_id,user_id:input.customerId,status:UserVoucherStatus.USED},
+          {status:UserVoucherStatus.AVAILABLE,used_at:null});
+        await tx.query('UPDATE schema_order.t_voucher_reservation SET status=$2 WHERE id=$1',[reservation.id,ReservationStatus.RELEASED]);
       }
     }
   }

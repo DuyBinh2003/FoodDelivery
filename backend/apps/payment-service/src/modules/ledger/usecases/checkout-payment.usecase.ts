@@ -211,12 +211,36 @@ export class CheckoutPaymentUseCase {
       const attempts = await this.repository.attempts(manager, match.order_id);
       const intent = attempts.find((attempt) => attempt.id === match.id);
       if (!intent) throw new NotFoundException('Checkout gateway reference not found');
-      if (intent.payment_method !== notice.gateway || Number(intent.amount) !== notice.amount ||
+      if (intent.payment_method !== notice.gateway ||
           notice.orderInfo !== checkoutGatewayOrderInfo(notice.transactionRef)) {
         throw new ConflictException('Gateway notification does not match the checkout payment');
       }
 
       const now = await this.repository.now(manager);
+      if (notice.outcome === 'PAID' && notice.chargeId && notice.paidAt &&
+          notice.paidAt.getTime() >= Math.floor(intent.created_at.getTime() / 1000) * 1000 &&
+          notice.paidAt <= now && Number.isSafeInteger(notice.amount) && notice.amount >= 0) {
+        await this.repository.lock(manager, 'charge', notice.gateway + ':' + notice.chargeId);
+        const existing = await manager.query<Array<{ intent_id: string; amount: string; paid_at: Date }>>(
+          'SELECT intent_id, amount, paid_at FROM schema_payment.t_checkout_charge WHERE method=$1 AND transaction_id=$2',
+          [notice.gateway, notice.chargeId],
+        );
+        if (existing.length && (existing[0].intent_id !== intent.id ||
+            Number(existing[0].amount) !== notice.amount || existing[0].paid_at.getTime() !== notice.paidAt.getTime())) {
+          throw new ConflictException('Gateway charge evidence conflicts with recorded evidence');
+        }
+        await manager.query(`
+          INSERT INTO schema_payment.t_checkout_charge (intent_id,method,transaction_id,amount,paid_at)
+          VALUES ($1,$2,$3,$4,$5) ON CONFLICT (method,transaction_id) DO NOTHING`,
+        [intent.id, notice.gateway, notice.chargeId, notice.amount, notice.paidAt]);
+        if (Number(intent.amount) !== notice.amount ||
+            (intent.gateway_transaction_id && intent.gateway_transaction_id !== notice.chargeId)) {
+          intent.status = 'REVIEW';
+          intent.error_code = 'GATEWAY_PAYMENT_REQUIRES_REVIEW';
+          await manager.save(intent);
+          return this.receipt(manager, intent, now);
+        }
+      }
       await this.freezeExpiredPending(manager, attempts[0], now);
       if (notice.outcome === 'FAILED' && intent.status === 'PENDING') {
         this.fail(intent, 'GATEWAY_' + notice.code);

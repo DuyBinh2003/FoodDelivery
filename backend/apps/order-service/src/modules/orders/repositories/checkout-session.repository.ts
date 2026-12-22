@@ -73,7 +73,10 @@ export class CheckoutSessionRepository {
 
   // Payment and points calls run outside this lock. A delayed response cannot undo a later decision.
   advance(expected: CheckoutSession, change: SessionChange, publish?: () => Promise<void>) {
-    return this.transaction(async tx => {
+    return this.transaction(tx=>this.advanceInTransaction(tx,expected,change,publish));
+  }
+
+  async advanceInTransaction(tx:EntityManager,expected:CheckoutSession,change:SessionChange,publish?:()=>Promise<void>) {
       const [current] = await tx.query<CheckoutSession[]>(readSession + ' FOR UPDATE OF s',
         [expected.attempt_id, expected.customer_id]);
       if (!current) throw new NotFoundException();
@@ -86,7 +89,6 @@ export class CheckoutSessionRepository {
       // Only one publisher can dispatch each stored payload. A failed send leaves the same step retryable.
       if (publish) await publish();
       return this.save(tx, current, change);
-    });
   }
 
   private async save(tx: EntityManager, current: CheckoutSession, change: SessionChange) {

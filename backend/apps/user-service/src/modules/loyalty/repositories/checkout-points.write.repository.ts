@@ -82,6 +82,15 @@ export class CheckoutPointsWriteRepository {
     if (!record) throw new Error('Checkout points wallet is missing');
   }
 
+  async restoreCommitted(tx:EntityManager,walletId:string,hold:CheckoutPointsReceipt):Promise<void> {
+    await this.restore(tx,walletId,hold.points);
+    await tx.query(`INSERT INTO schema_user.t_loyalty_transaction
+      (wallet_id,user_id,transaction_type,points,balance_after,reference_type,reference_id,idempotency_key,description)
+      SELECT id,$2,$3,$4,available_points,$5,$6,$7,'Hoàn điểm checkout đã hủy'
+      FROM schema_user.m_loyalty_wallet WHERE id=$1`,
+      [walletId,hold.customer_id,LoyaltyTransactionType.REFUND,hold.points,LoyaltyReferenceType.ORDER,hold.order_id,'refund_order_'+hold.order_id]);
+  }
+
   async restore(tx: EntityManager, walletId: string, points: number): Promise<void> {
     await tx.query(`
       UPDATE schema_user.m_loyalty_wallet

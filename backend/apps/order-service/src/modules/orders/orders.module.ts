@@ -1,3 +1,4 @@
+import { CheckoutReconciliationService } from '@/modules/orders/services/checkout-reconciliation.service.js';
 import { CheckoutSessionUseCase } from '@/modules/orders/usecases/checkout-session.usecase.js';
 import { CheckoutSessionRepository } from '@/modules/orders/repositories/checkout-session.repository.js';
 import { CheckoutRemoteService } from '@/modules/orders/services/checkout-remote.service.js';
@@ -89,6 +90,7 @@ import { StorageModule } from '@/common/storage/index.js';
   ],
   controllers: [CheckoutQuoteController, OrdersController, OrdersInternalController, VouchersController],
   providers: [
+    CheckoutReconciliationService,
     CheckoutSessionUseCase,
     CheckoutSessionRepository,
     CheckoutRemoteService,
